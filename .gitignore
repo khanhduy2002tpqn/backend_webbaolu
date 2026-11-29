@@ -9,6 +9,24 @@ env/
 cloud_state.json
 community_reports.json
 
+# Snapshots & Video Recordings
+snapshots/
+recordings/
+**/snapshots/
+**/recordings/
+**/web_cache/
+*.mp4
+*.avi
+*.mkv
+*.mov
+*.webm
+fall_*.jpg
+fall_*.jpeg
+fall_*.png
+test_fall_*.jpg
+test_fall_*.jpeg
+test_fall_*.png
+
 # Vercel & Node
 .vercel/
 node_modules/
@@ -19,3 +37,5 @@ node_modules/
 Thumbs.db
 .idea/
 .vscode/
+
+.vercel

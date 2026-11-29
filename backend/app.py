@@ -1,8 +1,8 @@
 """
-Hydro & CamIP Simulation Cloud Backend — Optimized for Render Free Tier (<45MB RAM)
-- Không phụ thuộc RTSP nội bộ hay PyTorch/OpenCV nặng
-- Đồng bộ trực tiếp dữ liệu thủy điện thời gian thực từ PCTT Đà Nẵng + 9 trạm sông hạ du
-- Cung cấp API & WebSocket mô phỏng trực quan Trạm CamIP (Vùng nước, Giả lập sự cố 20s 10s Trước + 10s Sau)
+Hydro & CamIP Cloud Sync & Discovery Backend — Optimized for Render Free Tier (<45MB RAM)
+- Tự động nhận đăng ký URL Cloudflare Tunnel mới nhất từ mạch Raspberry Pi Edge AI (/api/edge/register)
+- Cho phép Web (Vercel) và Android App (trên 4G / Wi-Fi bất kỳ) tự động khám phá đường dẫn Live Stream của RasPi (/api/edge/info)
+- Đồng bộ cảnh báo rơi nước thực tế & video 20s từ RasPi, kết hợp dữ liệu thủy văn PCTT Đà Nẵng 24/7
 """
 
 import asyncio
@@ -10,7 +10,7 @@ import json
 import os
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +19,7 @@ from pydantic import BaseModel
 import hydrology_service
 
 VN_TZ = timezone(timedelta(hours=7))
+EDGE_CACHE_FILE = "/tmp/camip_raspi_edge_state.json"
 
 
 def _vn_now_str() -> str:
@@ -26,12 +27,11 @@ def _vn_now_str() -> str:
 
 
 app = FastAPI(
-    title="Hydro & CamIP Simulation Cloud API",
-    version="3.0.0-cloud",
-    description="Backend Cloud chạy trên Render cho Dashboard Bão Lũ & Mô Phỏng CamIP (Frontend Vercel)",
+    title="Hydro & CamIP RasPi Cloud Registry & API",
+    version="3.2.0-cloud-edge",
+    description="Backend Cloud điều phối kết nối xuyên mạng cho Trạm RasPi Edge AI, Web Vercel và Android App",
 )
 
-# Cấu hình CORS chuẩn cho phép mọi domain Vercel (*.vercel.app) và localhost gọi API + WebSocket
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -40,7 +40,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Trạng thái mô phỏng dùng chung giữa các phiên truy cập
 water_zone_points: List[Tuple[float, float]] = [
     (0.08, 0.46),
     (0.92, 0.44),
@@ -50,11 +49,33 @@ water_zone_points: List[Tuple[float, float]] = [
 current_threat_level: str = "SAFE"
 active_websockets: List[WebSocket] = []
 
-# Khởi tạo sẵn 2 bản ghi mô phỏng mẫu để Kho Video 20s có dữ liệu trình diễn ngay khi mở trang
+# Trạng thái đăng ký động của mạch Raspberry Pi ngoài hiện trường
+edge_station_state: Dict[str, Any] = {
+    "station_id": "raspi-edge-01",
+    "tunnel_url": "",
+    "lan_url": "",
+    "is_camera_connected": False,
+    "camera_info": "Chưa nhận tín hiệu từ RasPi",
+    "compute_device": "NCNN ARM64",
+    "ai_fps": 0.0,
+    "capture_fps": 0.0,
+    "inference_ms": 0.0,
+    "cpu_temp_c": None,
+    "last_heartbeat_epoch": 0.0,
+    "updated_at": "",
+}
+
+if os.path.exists(EDGE_CACHE_FILE):
+    try:
+        with open(EDGE_CACHE_FILE, "r", encoding="utf-8") as f:
+            edge_station_state.update(json.load(f))
+    except Exception:
+        pass
+
 _seed_ts_1 = (datetime.now(VN_TZ) - timedelta(minutes=25)).strftime("%Y-%m-%d %H:%M:%S")
 _seed_ts_2 = (datetime.now(VN_TZ) - timedelta(hours=1, minutes=40)).strftime("%Y-%m-%d %H:%M:%S")
 
-simulated_recordings: List[Dict[str, Any]] = [
+recorded_videos: List[Dict[str, Any]] = [
     {
         "id": "sim_fall_demo_02",
         "filename": "sim_fall_demo_02.webm",
@@ -70,29 +91,14 @@ simulated_recordings: List[Dict[str, Any]] = [
         "video_url": "sim://sim_fall_demo_02",
         "web_video_url": "sim://sim_fall_demo_02",
     },
-    {
-        "id": "sim_fall_demo_01",
-        "filename": "sim_fall_demo_01.webm",
-        "station_id": "cam-caulau-ha-du",
-        "station_name": "Trạm CamIP — Cầu Câu Lâu (Hạ Du)",
-        "created_at": _seed_ts_2,
-        "duration": 20.0,
-        "fall_time_offset": 10.0,
-        "fall_ratio": 0.5,
-        "size_mb": 2.6,
-        "is_test": False,
-        "simulation": True,
-        "video_url": "sim://sim_fall_demo_01",
-        "web_video_url": "sim://sim_fall_demo_01",
-    },
 ]
 
 alert_history: List[Dict[str, Any]] = [
     {
         "id": "sim_fall_demo_02",
         "type": "WATER_FALL_DETECTED",
-        "title": "[MÔ PHỎNG] PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!",
-        "message": "Mô phỏng kịch bản trượt chân tại bến sông Thu Bồn — Điện Bàn Tây (đã lưu 10s trước & 10s sau).",
+        "title": "[MẪU] PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!",
+        "message": "Kịch bản mẫu lưu trữ trên Cloud (10s trước & 10s sau sự cố).",
         "track_id": 99,
         "confidence": 0.98,
         "timestamp": _seed_ts_1,
@@ -104,23 +110,23 @@ alert_history: List[Dict[str, Any]] = [
         "is_test": True,
         "simulation": True,
     },
-    {
-        "id": "sim_fall_demo_01",
-        "type": "WATER_FALL_DETECTED",
-        "title": "CẢNH BÁO MÔ PHỎNG: NGƯỜI RƠI VÀO VÙNG NƯỚC SÂU!",
-        "message": "Kịch bản mẫu kiểm thử quy trình cảnh báo khẩn cấp & trích xuất 20s sự cố tại Cầu Câu Lâu.",
-        "track_id": 14,
-        "confidence": 0.95,
-        "timestamp": _seed_ts_2,
-        "video_url": "sim://sim_fall_demo_01",
-        "web_video_url": "sim://sim_fall_demo_01",
-        "video_status": "READY",
-        "video_duration": 20.0,
-        "fall_ratio": 0.5,
-        "is_test": False,
-        "simulation": True,
-    },
 ]
+
+
+class EdgeRegisterRequest(BaseModel):
+    station_id: str = "raspi-edge-01"
+    tunnel_url: str = ""
+    lan_url: str = ""
+    is_camera_connected: bool = True
+    camera_info: str = "RasPi Cam CSI"
+    compute_device: str = "NCNN FP16 ARM64"
+    ai_fps: float = 0.0
+    capture_fps: float = 0.0
+    inference_ms: float = 0.0
+    cpu_temp_c: Optional[float] = None
+    threat_level: str = "SAFE"
+    water_zone: Optional[List[Tuple[float, float]]] = None
+    timestamp: Optional[str] = None
 
 
 class WaterZoneRequest(BaseModel):
@@ -130,11 +136,19 @@ class WaterZoneRequest(BaseModel):
 class CommunityReportRequest(BaseModel):
     name: str
     content: str
+    lat: Optional[float] = None
+    lng: Optional[float] = None
+    location_label: Optional[str] = None
 
 
 class TriggerSimRequest(BaseModel):
     station_id: str = "cam-dbt-primary"
     station_name: str = "Trạm CamIP — Điện Bàn Tây (Gò Nổi)"
+
+
+def _is_edge_online() -> bool:
+    age = time.time() - float(edge_station_state.get("last_heartbeat_epoch", 0.0))
+    return bool(edge_station_state.get("tunnel_url")) and age <= 90.0
 
 
 async def broadcast_ws(payload: Dict[str, Any]) -> None:
@@ -153,41 +167,177 @@ async def broadcast_ws(payload: Dict[str, Any]) -> None:
 @app.get("/")
 def root():
     return {
-        "service": "Hydro & CamIP Simulation Cloud Backend",
-        "mode": "CLOUD_SIMULATION",
+        "service": "Hydro & CamIP RasPi Cloud Registry API",
+        "mode": "RASPI_CLOUD_HYBRID" if _is_edge_online() else "CLOUD_SIMULATION",
+        "raspi_online": _is_edge_online(),
+        "raspi_tunnel_url": edge_station_state.get("tunnel_url", ""),
         "status": "RUNNING",
         "docs": "/docs",
-        "endpoints": [
-            "/health",
-            "/api/status",
-            "/api/hydrology/snapshot",
-            "/api/hydrology/history",
-            "/api/hydrology/community",
-            "/api/test/trigger-fall",
-        ],
     }
 
 
 @app.get("/health")
 def health_check():
-    return {"ok": True, "timestamp": _vn_now_str()}
+    return {
+        "ok": True,
+        "raspi_online": _is_edge_online(),
+        "raspi_tunnel_url": edge_station_state.get("tunnel_url", ""),
+        "timestamp": _vn_now_str(),
+    }
+
+
+@app.post("/api/edge/register")
+async def register_edge_station(req: EdgeRegisterRequest):
+    global current_threat_level, water_zone_points
+    prev_url = edge_station_state.get("tunnel_url", "")
+    clean_tunnel = req.tunnel_url.strip().rstrip("/")
+
+    edge_station_state.update({
+        "station_id": req.station_id,
+        "tunnel_url": clean_tunnel or prev_url,
+        "lan_url": req.lan_url.strip().rstrip("/"),
+        "is_camera_connected": req.is_camera_connected,
+        "camera_info": req.camera_info,
+        "compute_device": req.compute_device,
+        "ai_fps": req.ai_fps,
+        "capture_fps": req.capture_fps,
+        "inference_ms": req.inference_ms,
+        "cpu_temp_c": req.cpu_temp_c,
+        "last_heartbeat_epoch": time.time(),
+        "updated_at": _vn_now_str(),
+    })
+    current_threat_level = req.threat_level or "SAFE"
+    if req.water_zone and len(req.water_zone) >= 3:
+        water_zone_points = [(float(p[0]), float(p[1])) for p in req.water_zone]
+
+    try:
+        with open(EDGE_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(edge_station_state, f)
+    except Exception:
+        pass
+
+    if clean_tunnel and clean_tunnel != prev_url:
+        await broadcast_ws({
+            "type": "EDGE_TUNNEL_UPDATED",
+            "tunnel_url": clean_tunnel,
+            "camera_info": req.camera_info,
+            "timestamp": _vn_now_str(),
+        })
+
+    return {"status": "SUCCESS", "raspi_online": True, "tunnel_url": edge_station_state["tunnel_url"]}
+
+
+@app.get("/api/edge/info")
+def get_edge_info():
+    age = round(time.time() - float(edge_station_state.get("last_heartbeat_epoch", 0.0)), 1)
+    online = _is_edge_online()
+    t_url = edge_station_state.get("tunnel_url", "")
+    return {
+        "is_raspi_online": online,
+        "heartbeat_age_seconds": age if edge_station_state.get("last_heartbeat_epoch") else None,
+        "tunnel_url": t_url,
+        "stream_url": f"{t_url}/api/stream" if t_url else "",
+        "ws_alerts_url": f"{t_url.replace('https://', 'wss://').replace('http://', 'ws://')}/ws/alerts" if t_url else "",
+        "station": edge_station_state,
+    }
+
+
+@app.post("/api/edge/alert")
+async def receive_edge_alert(payload: Dict[str, Any]):
+    global current_threat_level
+    current_threat_level = "CRITICAL"
+    incident_id = str(payload.get("id") or f"raspi_fall_{int(time.time())}")
+    full_vid = payload.get("full_video_url") or payload.get("video_url")
+    full_snap = payload.get("full_snapshot_url") or payload.get("snapshot_url")
+
+    alert_obj = {
+        "id": incident_id,
+        "type": "WATER_FALL_DETECTED",
+        "title": payload.get("title", "CẢNH BÁO TRẠM RASPI: NGƯỜI RƠI XUỐNG NƯỚC!"),
+        "message": payload.get("message", "Phát hiện sự cố rơi nước từ RasPi Camera AI."),
+        "track_id": int(payload.get("track_id", 1)),
+        "confidence": float(payload.get("confidence", 0.95)),
+        "timestamp": payload.get("timestamp") or _vn_now_str(),
+        "snapshot_url": full_snap,
+        "video_url": full_vid,
+        "web_video_url": full_vid,
+        "video_status": payload.get("video_status", "RECORDING"),
+        "is_test": bool(payload.get("is_test", False)),
+        "simulation": False,
+    }
+    alert_history.insert(0, alert_obj)
+    del alert_history[50:]
+    await broadcast_ws(alert_obj)
+    return {"status": "SUCCESS"}
+
+
+@app.post("/api/edge/video-ready")
+async def receive_edge_video_ready(payload: Dict[str, Any]):
+    global current_threat_level
+    current_threat_level = "SAFE"
+    incident_id = str(payload.get("id") or payload.get("alert_id") or "")
+    full_vid = str(payload.get("full_video_url") or payload.get("video_url") or "")
+
+    for item in alert_history:
+        if item.get("id") == incident_id:
+            item["video_status"] = "READY"
+            item["video_url"] = full_vid
+            item["web_video_url"] = full_vid
+            item["video_duration"] = float(payload.get("duration", 20.0))
+            item["fall_ratio"] = float(payload.get("fall_ratio", 0.5))
+            break
+
+    rec_item = {
+        "id": incident_id,
+        "filename": f"{incident_id}.mp4",
+        "station_id": "raspi-edge-01",
+        "station_name": edge_station_state.get("camera_info", "Trạm RasPi Camera AI"),
+        "created_at": payload.get("timestamp") or _vn_now_str(),
+        "duration": float(payload.get("duration", 20.0)),
+        "fall_time_offset": float(payload.get("fall_time_offset", 10.0)),
+        "fall_ratio": float(payload.get("fall_ratio", 0.5)),
+        "size_mb": 1.8,
+        "is_test": incident_id.startswith("test_"),
+        "simulation": False,
+        "video_url": full_vid,
+        "web_video_url": full_vid,
+    }
+    recorded_videos.insert(0, rec_item)
+    del recorded_videos[40:]
+
+    await broadcast_ws({
+        "type": "VIDEO_RECORDED",
+        "id": incident_id,
+        "alert_id": incident_id,
+        "video_url": full_vid,
+        "web_video_url": full_vid,
+        "duration": rec_item["duration"],
+        "fall_ratio": rec_item["fall_ratio"],
+        "timestamp": rec_item["created_at"],
+        "simulation": False,
+    })
+    return {"status": "SUCCESS"}
 
 
 @app.get("/api/status")
 def get_status():
+    online = _is_edge_online()
+    t_url = edge_station_state.get("tunnel_url", "")
     return {
         "status": "ONLINE",
-        "mode": "CLOUD_SIMULATION",
+        "mode": "RASPI_LIVE" if online else "CLOUD_SIMULATION",
+        "raspi_online": online,
+        "raspi_tunnel_url": t_url,
         "threat_level": current_threat_level,
-        "is_camera_connected": True,
-        "camera_info": {
-            "name": "Cloud Interactive River Simulator (60 FPS)",
-            "fps": 30,
-            "simulation": True,
-        },
+        "is_camera_connected": edge_station_state.get("is_camera_connected", False) if online else True,
+        "camera_info": edge_station_state.get("camera_info") if online else "Cloud Interactive River Simulator",
+        "compute_device": edge_station_state.get("compute_device", "NCNN ARM64"),
+        "ai_fps": edge_station_state.get("ai_fps", 0.0),
+        "capture_fps": edge_station_state.get("capture_fps", 0.0),
+        "cpu_temp_c": edge_station_state.get("cpu_temp_c"),
         "active_clients": len(active_websockets),
         "total_alerts": len(alert_history),
-        "total_recordings": len(simulated_recordings),
+        "total_recordings": len(recorded_videos),
         "water_zone": water_zone_points,
     }
 
@@ -198,29 +348,14 @@ def save_water_zone(req: WaterZoneRequest):
     if len(req.points) < 3:
         raise HTTPException(status_code=400, detail="Đa giác vùng nước cần ít nhất 3 đỉnh")
     water_zone_points = [(round(float(x), 3), round(float(y), 3)) for x, y in req.points]
-    return {
-        "status": "SUCCESS",
-        "message": f"Đã lưu Vùng Nước mô phỏng ({len(water_zone_points)} đỉnh)",
-        "points": water_zone_points,
-    }
+    return {"status": "SUCCESS", "points": water_zone_points}
 
 
 @app.post("/api/config/water-zone/auto-detect")
 def auto_detect_water_zone():
     global water_zone_points
-    water_zone_points = [
-        (0.06, 0.45),
-        (0.38, 0.43),
-        (0.68, 0.44),
-        (0.95, 0.46),
-        (0.97, 0.95),
-        (0.03, 0.95),
-    ]
-    return {
-        "status": "SUCCESS",
-        "message": f"Đã tự động khớp biên mặt nước sông ({len(water_zone_points)} đỉnh)",
-        "points": water_zone_points,
-    }
+    water_zone_points = [(0.06, 0.45), (0.38, 0.43), (0.68, 0.44), (0.95, 0.46), (0.97, 0.95), (0.03, 0.95)]
+    return {"status": "SUCCESS", "points": water_zone_points}
 
 
 @app.get("/api/alerts")
@@ -230,7 +365,7 @@ def get_alerts():
 
 @app.get("/api/videos")
 def list_videos():
-    return {"videos": simulated_recordings}
+    return {"videos": recorded_videos}
 
 
 async def _complete_simulated_recording(incident_id: str, station_id: str, station_name: str, created_at: str):
@@ -253,14 +388,12 @@ async def _complete_simulated_recording(incident_id: str, station_id: str, stati
         "video_url": f"sim://{incident_id}",
         "web_video_url": f"sim://{incident_id}",
     }
-    simulated_recordings.insert(0, rec_item)
-    del simulated_recordings[30:]
+    recorded_videos.insert(0, rec_item)
+    del recorded_videos[30:]
 
     for item in alert_history:
         if item.get("id") == incident_id:
             item["video_status"] = "READY"
-            item["video_duration"] = 20.0
-            item["fall_ratio"] = 0.5
             break
 
     await broadcast_ws({
@@ -270,7 +403,6 @@ async def _complete_simulated_recording(incident_id: str, station_id: str, stati
         "video_url": f"sim://{incident_id}",
         "web_video_url": f"sim://{incident_id}",
         "duration": 20.0,
-        "fall_time_offset": 10.0,
         "fall_ratio": 0.5,
         "timestamp": created_at,
         "simulation": True,
@@ -283,8 +415,7 @@ async def trigger_simulated_fall(req: TriggerSimRequest | None = None):
     station_id = req.station_id if req else "cam-dbt-primary"
     station_name = req.station_name if req else "Trạm CamIP — Điện Bàn Tây (Gò Nổi)"
 
-    now_epoch = int(time.time())
-    incident_id = f"sim_fall_{now_epoch}"
+    incident_id = f"sim_fall_{int(time.time())}"
     created_at = _vn_now_str()
     current_threat_level = "CRITICAL"
 
@@ -292,7 +423,7 @@ async def trigger_simulated_fall(req: TriggerSimRequest | None = None):
         "id": incident_id,
         "type": "WATER_FALL_DETECTED",
         "title": "[MÔ PHỎNG] PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!",
-        "message": f"Kích hoạt kịch bản rơi xuống nước tại {station_name}. Đang thu 10s trước & 10s sau sự cố...",
+        "message": f"Kích hoạt kịch bản tại {station_name}. Đang thu 10s trước & 10s sau...",
         "track_id": 99,
         "confidence": 0.98,
         "timestamp": created_at,
@@ -305,16 +436,9 @@ async def trigger_simulated_fall(req: TriggerSimRequest | None = None):
         "simulation": True,
     }
     alert_history.insert(0, alert_event)
-    del alert_history[50:]
-
     await broadcast_ws(alert_event)
     asyncio.create_task(_complete_simulated_recording(incident_id, station_id, station_name, created_at))
-
-    return {
-        "status": "SUCCESS",
-        "message": f"Đã kích hoạt mô phỏng sự cố #{incident_id}",
-        "alert": alert_event,
-    }
+    return {"status": "SUCCESS", "alert": alert_event}
 
 
 @app.get("/api/hydrology/snapshot")
@@ -355,7 +479,8 @@ async def websocket_alerts(websocket: WebSocket):
     active_websockets.append(websocket)
     await websocket.send_text(json.dumps({
         "type": "CONNECTION_ESTABLISHED",
-        "mode": "CLOUD_SIMULATION",
+        "mode": "RASPI_LIVE" if _is_edge_online() else "CLOUD_SIMULATION",
+        "raspi_tunnel_url": edge_station_state.get("tunnel_url", ""),
         "threat_level": current_threat_level,
         "water_zone": water_zone_points,
         "timestamp": _vn_now_str(),
@@ -373,6 +498,6 @@ async def websocket_alerts(websocket: WebSocket):
 
 if __name__ == "__main__":
     import uvicorn
+
     port = int(os.environ.get("PORT", "8000"))
     uvicorn.run(app, host="0.0.0.0", port=port)
-

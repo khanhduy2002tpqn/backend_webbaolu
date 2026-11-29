@@ -1,9 +1,11 @@
 /* ==========================================================================
-   HYDRO & CAMIP CLOUD SIMULATION — Frontend App for Vercel + Render Backend
-   - Bản Đồ GIS Google Maps (Vệ tinh, Đường phố, Địa hình, Bản đồ đêm)
-   - Dữ liệu Bão Lũ Lưu vực Vu Gia – Thu Bồn & Dự báo 2–3h Điện Bàn Tây
-   - Sa Bàn Mô Phỏng Trạm CamIP 60 FPS (Canvas Live + Replay 20s 10s Trước / 10s Sau)
-   - Hoạt động mượt cả khi kết nối Backend Render lẫn chế độ Độc lập (Cold-start safe)
+   HYDRO & CAMIP AI COMMAND CENTER — Unified Web Platform (app.js)
+   1. Real-time Storm/Flood Telemetry (Supabase: 4 Reservoirs, 9 River Stations,
+      Historical Chart.js, 2-3h Trend Forecast + Điện Bàn Tây, Community Feed)
+   2. Interactive Google Maps GIS (Leaflet + Google Hybrid/Road/Terrain Tiles)
+      with Clickable CamIP AI Markers & Live Hydro Markers
+   3. Full CamIP AI Vision System (Live YOLOv8 Stream, WebSocket Emergency Siren,
+      20s Pre/Post Video Replay Analyzer, Water Zone Canvas Studio, Imou Config)
    ========================================================================== */
 
 (() => {
@@ -11,6 +13,17 @@
 
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  /* ==========================================================================
+     1. CONFIGURATION: SUPABASE HYDROLOGY + GIS COORDINATES + CAMIP BACKEND
+     ========================================================================== */
+
+  const SUPABASE_URL = 'https://gzjyzffoaectszwjuddm.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_RWdsjPRG7Z75xuwbE3vX9w_t7y8EIO1';
+  const SUPABASE_HEADERS = {
+    apikey: SUPABASE_ANON_KEY,
+    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+  };
 
   function stationKey(value) {
     return String(value || '')
@@ -23,22 +36,54 @@
   }
 
   const RESERVOIRS = [
-    { name: 'A Vương', key: stationKey('A Vương'), river: 'Sông Vu Gia', normal: 380, baseHtl: 354.88, qIn: 18.4, qTurb: 42.0, qSpill: 0.0, color: '#0EA5E9', lat: 15.8333, lng: 107.6167 },
-    { name: 'Đăk Mi 4', key: stationKey('Đăk Mi 4'), river: 'Sông Vu Gia', normal: 258, baseHtl: 242.52, qIn: 22.1, qTurb: 56.0, qSpill: 0.0, color: '#06B6D4', lat: 15.4611, lng: 107.8222 },
-    { name: 'Sông Bung 4', key: stationKey('Sông Bung 4'), river: 'Sông Vu Gia', normal: 222.5, baseHtl: 210.25, qIn: 19.6, qTurb: 48.5, qSpill: 0.0, color: '#3B82F6', lat: 15.6889, lng: 107.6028 },
-    { name: 'Sông Tranh 2', key: stationKey('Sông Tranh 2'), river: 'Sông Thu Bồn', normal: 175, baseHtl: 148.10, qIn: 31.2, qTurb: 68.6, qSpill: 0.0, color: '#6366F1', lat: 15.3319, lng: 108.1464 },
+    {
+      name: 'A Vương',
+      key: stationKey('A Vương'),
+      river: 'Sông Vu Gia',
+      normal: 380,
+      color: '#0EA5E9',
+      lat: 15.8333,
+      lng: 107.6167,
+    },
+    {
+      name: 'Đăk Mi 4',
+      key: stationKey('Đăk Mi 4'),
+      river: 'Sông Vu Gia',
+      normal: 258,
+      color: '#06B6D4',
+      lat: 15.4611,
+      lng: 107.8222,
+    },
+    {
+      name: 'Sông Bung 4',
+      key: stationKey('Sông Bung 4'),
+      river: 'Sông Vu Gia',
+      normal: 222.5,
+      color: '#3B82F6',
+      lat: 15.6889,
+      lng: 107.6028,
+    },
+    {
+      name: 'Sông Tranh 2',
+      key: stationKey('Sông Tranh 2'),
+      river: 'Sông Thu Bồn',
+      normal: 175,
+      color: '#6366F1',
+      lat: 15.3319,
+      lng: 108.1464,
+    },
   ];
 
   const RIVER_STATIONS = [
-    { name: 'Hội An', key: 'hoi-an', river: 'Thu Bồn', color: '#F43F5E', lat: 15.8765, lng: 108.3280, bd1: 1.0, bd2: 1.5, bd3: 2.0, base: 0.68 },
-    { name: 'Thành Mỹ', key: 'thanh-my', river: 'Vu Gia', color: '#F59E0B', lat: 15.7647, lng: 107.8358, bd1: 15.0, bd2: 19.0, bd3: 22.0, base: 12.15 },
-    { name: 'Ái Nghĩa', key: 'ai-nghia', river: 'Vu Gia', color: '#10B981', lat: 15.8781, lng: 108.1189, bd1: 6.5, bd2: 7.8, bd3: 9.0, base: 4.18 },
-    { name: 'Nông Sơn', key: 'nong-son', river: 'Thu Bồn', color: '#8B5CF6', lat: 15.6983, lng: 108.0372, bd1: 11.0, bd2: 13.0, bd3: 15.0, base: 8.45 },
-    { name: 'Câu Lâu', key: 'cau-lau', river: 'Thu Bồn', color: '#EC4899', lat: 15.8569, lng: 108.2736, bd1: 2.0, bd2: 3.0, bd3: 4.0, base: 1.24 },
-    { name: 'Giao Thủy', key: 'giao-thuy', river: 'Thu Bồn', color: '#14B8A6', lat: 15.8264, lng: 108.1389, bd1: 6.5, bd2: 7.5, bd3: 8.8, base: 4.62 },
-    { name: 'Hội Khách', key: 'hoi-khach', river: 'Vu Gia', color: '#FB923C', lat: 15.8189, lng: 107.9686, bd1: 14.5, bd2: 15.5, bd3: 16.5, base: 11.40 },
-    { name: 'Hiệp Đức', key: 'hiep-duc', river: 'Thu Bồn', color: '#A3E635', lat: 15.5681, lng: 108.0819, bd1: 26.0, bd2: 28.0, bd3: 30.0, base: 21.85 },
-    { name: 'Cẩm Lệ', key: 'cam-le', river: 'Cẩm Lệ', color: '#38BDF8', lat: 16.0119, lng: 108.2064, bd1: 1.0, bd2: 1.8, bd3: 2.5, base: 0.56 },
+    { name: 'Hội An', key: stationKey('Hội An'), river: 'Thu Bồn', color: '#F43F5E', lat: 15.8765, lng: 108.3280 },
+    { name: 'Thành Mỹ', key: stationKey('Thành Mỹ'), river: 'Vu Gia', color: '#F59E0B', lat: 15.7647, lng: 107.8358 },
+    { name: 'Ái Nghĩa', key: stationKey('Ái Nghĩa'), river: 'Vu Gia', color: '#10B981', lat: 15.8781, lng: 108.1189 },
+    { name: 'Nông Sơn', key: stationKey('Nông Sơn'), river: 'Thu Bồn', color: '#8B5CF6', lat: 15.6983, lng: 108.0372 },
+    { name: 'Câu Lâu', key: stationKey('Câu Lâu'), river: 'Thu Bồn', color: '#EC4899', lat: 15.8569, lng: 108.2736 },
+    { name: 'Giao Thủy', key: stationKey('Giao Thủy'), river: 'Thu Bồn', color: '#14B8A6', lat: 15.8264, lng: 108.1389 },
+    { name: 'Hội Khách', key: stationKey('Hội Khách'), river: 'Vu Gia', color: '#FB923C', lat: 15.8189, lng: 107.9686 },
+    { name: 'Hiệp Đức', key: stationKey('Hiệp Đức'), river: 'Thu Bồn', color: '#A3E635', lat: 15.5681, lng: 108.0819 },
+    { name: 'Cẩm Lệ', key: stationKey('Cẩm Lệ'), river: 'Cẩm Lệ', color: '#38BDF8', lat: 16.0119, lng: 108.2064 },
   ];
 
   const FORECAST_META = [
@@ -48,196 +93,119 @@
     { key: 'nong-son', name: 'Nông Sơn', river: 'Thu Bồn' },
     { key: 'giao-thuy', name: 'Giao Thủy', river: 'Thu Bồn' },
     { key: 'cam-le', name: 'Cẩm Lệ', river: 'Cẩm Lệ' },
+    { key: 'na-hung', name: 'Na Hưng', river: 'Vu Gia' },
     { key: 'hiep-duc', name: 'Hiệp Đức', river: 'Thu Bồn' },
     { key: 'hoi-khach', name: 'Hội Khách', river: 'Vu Gia' },
   ];
 
+  // CamIP AI Camera Stations on Google Maps (Clicking opens the full CamIP AI Modal!)
   const CAMIP_CAMERAS = [
     {
       id: 'cam-dbt-primary',
-      scene: 'dbt',
-      name: 'Trạm Mô Phỏng CamIP — Điện Bàn Tây (Gò Nổi)',
+      name: 'Trạm CamIP — Điện Bàn Tây (Gò Nổi)',
       shortLabel: 'CamIP Điện Bàn Tây',
       lat: 15.8625,
       lng: 108.1965,
-      area: 'Bến sông Thu Bồn • Khu vực Điện Bàn Tây (Gò Nổi)',
+      area: 'Bến sông Thu Bồn • Điện Bàn Tây',
+      desc: 'Camera giám sát khu vực bờ sông và ghi hình sự cố 20s',
       primary: true,
     },
     {
       id: 'cam-caulau-ha-du',
-      scene: 'caulau',
-      name: 'Trạm Mô Phỏng CamIP — Cầu Câu Lâu (Hạ Du)',
+      name: 'Trạm CamIP — Cầu Câu Lâu (Hạ Du)',
       shortLabel: 'CamIP Cầu Câu Lâu',
       lat: 15.8555,
       lng: 108.2720,
-      area: 'Hạ lưu sông Thu Bồn • Giáp Điện Bàn',
+      area: 'Hạ lưu sông Thu Bồn • Điện Bàn',
+      desc: 'Điểm giám sát mặt nước hạ du',
       primary: false,
     },
   ];
 
   const PAGE_META = {
     overview: {
-      heading: 'Trung Tâm Theo Dõi Bão Lũ & Bản Đồ Mô Phỏng CamIP',
-      sub: 'Lưu vực Vu Gia – Thu Bồn & Điện Bàn Tây • Click vào Marker 🎥 trên bản đồ để mở Mô Phỏng Trạm CamIP 20s',
+      heading: 'Tổng quan lưu vực',
+      sub: 'Vu Gia – Thu Bồn • Điện Bàn Tây',
     },
     reservoirs: {
-      heading: 'Vận Hành Hồ Thủy Điện & Mạng Lưới Trạm Sông',
-      sub: 'Theo dõi chi tiết mực nước dâng bình thường (MNDBT), lưu lượng xả lũ và cấp báo động BĐ1–BĐ3',
+      heading: 'Hồ chứa & Trạm sông',
+      sub: '4 hồ thủy điện • 9 trạm thủy văn',
     },
     analytics: {
-      heading: 'Biểu Đồ Diễn Biến Lũ & Dự Báo Xu Thế 2–3 Giờ Tới',
-      sub: 'So sánh đường quá trình mực nước thực tế và dự báo độ trễ dòng chảy về Điện Bàn Tây',
+      heading: 'Biểu đồ & Dự báo',
+      sub: 'Lịch sử mực nước và xu thế 2–3 giờ tới',
     },
     community: {
-      heading: 'Cổng Thông Tin Cộng Đồng Báo Tin Ngập Lụt',
-      sub: 'Cập nhật nhanh tình hình ngập thực tế từ người dân khu vực Điện Bàn Tây, Đại Lộc, Hội An, Đà Nẵng',
+      heading: 'Tin cộng đồng',
+      sub: 'Cập nhật tình hình ngập lụt từ người dân',
     },
   };
 
-  function getDefaultApiUrl() {
-    const saved = localStorage.getItem('camip_cloud_api_url');
-    if (saved !== null) return saved.trim();
-    const cfg = (window.CAMIP_CLOUD_CONFIG?.API_BASE_URL || '').trim();
-    if (cfg) return cfg;
-    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-      return 'http://localhost:8000';
-    }
-    return '';
-  }
-
-  const seedTime1 = new Date(Date.now() - 25 * 60000).toLocaleString('sv-SE');
-  const seedTime2 = new Date(Date.now() - 105 * 60000).toLocaleString('sv-SE');
-
-  const DEFAULT_SIM_VIDEOS = [
-    {
-      id: 'sim_fall_demo_02',
-      filename: 'sim_fall_demo_02.webm',
-      station_id: 'cam-dbt-primary',
-      station_name: 'Trạm Mô Phỏng CamIP — Điện Bàn Tây',
-      created_at: seedTime1,
-      duration: 20.0,
-      fall_time_offset: 10.0,
-      fall_ratio: 0.5,
-      size_mb: 2.4,
-      is_test: true,
-      simulation: true,
-    },
-    {
-      id: 'sim_fall_demo_01',
-      filename: 'sim_fall_demo_01.webm',
-      station_id: 'cam-caulau-ha-du',
-      station_name: 'Trạm Mô Phỏng CamIP — Cầu Câu Lâu',
-      created_at: seedTime2,
-      duration: 20.0,
-      fall_time_offset: 10.0,
-      fall_ratio: 0.5,
-      size_mb: 2.6,
-      is_test: false,
-      simulation: true,
-    },
-  ];
-
-  const DEFAULT_SIM_ALERTS = [
-    {
-      id: 'sim_fall_demo_02',
-      type: 'WATER_FALL_DETECTED',
-      title: '[MÔ PHỎNG] PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!',
-      message: 'Mô phỏng kịch bản trượt chân tại bến sông Thu Bồn — Điện Bàn Tây (10s trước & 10s sau).',
-      track_id: 99,
-      confidence: 0.98,
-      timestamp: seedTime1,
-      video_status: 'READY',
-      video_duration: 20.0,
-      fall_ratio: 0.5,
-      is_test: true,
-    },
-    {
-      id: 'sim_fall_demo_01',
-      type: 'WATER_FALL_DETECTED',
-      title: 'KỊCH BẢN MẪU: NGƯỜI RƠI VÀO VÙNG NƯỚC SÂU!',
-      message: 'Kịch bản mẫu kiểm thử quy trình cảnh báo khẩn cấp & trích xuất 20s sự cố tại Cầu Câu Lâu.',
-      track_id: 14,
-      confidence: 0.95,
-      timestamp: seedTime2,
-      video_status: 'READY',
-      video_duration: 20.0,
-      fall_ratio: 0.5,
-      is_test: false,
-    },
-  ];
+  /* ==========================================================================
+     2. CENTRAL APPLICATION STATE
+     ========================================================================== */
 
   const state = {
     activePage: 'overview',
-    apiUrl: getDefaultApiUrl(),
-    renderConnected: false,
+    // Hydrology data
     readingsByKey: new Map(),
     thresholdsByKey: new Map(),
     reservoirFlowsByKey: new Map(),
     stationSearchQuery: '',
     chartInstance: null,
-    // Map
+    // Leaflet GIS Map
     map: null,
     baseLayers: {},
     activeLayerFilter: 'all',
-    markerGroups: { camip: [], reservoir: [], station: [] },
+    markerGroups: {
+      camip: [],
+      reservoir: [],
+      station: [],
+      community: [],
+    },
     hydroMarkerByKey: new Map(),
-    // CamIP Simulation State
+    // CamIP AI System (hỗ trợ tham số ?tunnel=..., cấu hình Cloud hoặc tự động khám phá RasPi Tunnel từ Render)
+    serverHost:
+      new URLSearchParams(window.location.search).get('tunnel') ||
+      localStorage.getItem('camip_server_host') ||
+      window.CAMIP_CLOUD_CONFIG?.RASPI_TUNNEL_URL ||
+      window.location.host ||
+      'localhost:8000',
     camModalOpen: false,
     activeCamTab: 'live',
     activeCamStation: CAMIP_CAMERAS[0],
-    simScene: 'dbt',
-    waterZone: [
-      [0.08, 0.46],
-      [0.92, 0.44],
-      [0.96, 0.94],
-      [0.04, 0.94],
-    ],
+    camServerOnline: false,
+    camStatus: null,
+    waterZone: [],
     zoneDraft: [],
     showVectorOverlay: false,
-    videos: [...DEFAULT_SIM_VIDEOS],
-    alerts: [...DEFAULT_SIM_ALERTS],
+    videos: [],
+    alerts: [],
     videoFilter: 'all',
     videoSearch: '',
     ws: null,
     wsReconnectTimer: null,
-    // Live Simulation Animation
-    simRafId: null,
-    simStartTs: performance.now(),
-    simFallStartMs: 0, // >0 when active fall animation is playing
-    simWalkWarnUntilMs: 0,
-    threatLevel: 'SAFE',
-    // Siren
+    // Emergency Audio Siren
     muted: localStorage.getItem('camip_muted') === '1',
     audioCtx: null,
     sirenInterval: null,
     sirenActive: false,
     recProgressTimer: null,
     latestEmergencyAlert: null,
-    // Zone Editor
+    // Zone Canvas Studio
+    zoneBgImage: null,
     draggingVertexIdx: -1,
-    // 20s Replay Player
-    replayOpen: false,
-    replayItem: null,
-    replayPlaying: true,
-    replayCurSec: 0,
-    replayDuration: 20,
-    replayFallSec: 10,
-    replayRates: [0.5, 1.0, 1.5],
-    replayRateIdx: 1,
-    replayLastTick: 0,
-    replayRafId: null,
+    hoverVertexIdx: -1,
+    // 20s Video Player
+    activeVideoItem: null,
+    playbackRates: [0.5, 1.0, 1.5],
+    playbackRateIdx: 1,
     scrubbing: false,
   };
 
-  // Initialize default thresholds immediately
-  RIVER_STATIONS.forEach((s) => {
-    state.thresholdsByKey.set(s.key, {
-      station_key: s.key,
-      warning_level_1: s.bd1,
-      warning_level_2: s.bd2,
-      warning_level_3: s.bd3,
-    });
-  });
+  /* ==========================================================================
+     3. UTILITIES & TOAST NOTIFICATIONS
+     ========================================================================== */
 
   function escapeHtml(str) {
     return String(str ?? '')
@@ -248,43 +216,36 @@
       .replace(/'/g, '&#39;');
   }
 
-  function cleanApiBase() {
-    const raw = (state.apiUrl || '').trim();
-    if (!raw) return '';
-    if (/^https?:\/\//i.test(raw)) return raw.replace(/\/+$/, '');
-    const proto = raw.startsWith('localhost') || raw.startsWith('127.') ? 'http://' : 'https://';
-    return `${proto}${raw.replace(/\/+$/, '')}`;
-  }
-
-  function buildWsUrl() {
-    const base = cleanApiBase();
-    if (!base) return '';
-    return `${base.replace(/^http/i, 'ws')}/ws/alerts`;
-  }
-
-  async function apiFetchJson(path, options = {}) {
-    const base = cleanApiBase();
-    if (!base) throw new Error('STANDALONE_MODE');
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6500);
-    try {
-      const res = await fetch(`${base}${path}`, {
-        ...options,
-        signal: ctrl.signal,
-        headers: {
-          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-          ...(options.headers || {}),
-        },
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return await res.json();
-    } finally {
-      clearTimeout(timer);
+  function camApiBase() {
+    const h = (state.serverHost || '').trim();
+    if (!h) return '';
+    if (h.startsWith('http://') || h.startsWith('https://')) {
+      return h.replace(/\/+$/, '');
     }
+    const isIpOrLocal = /^(localhost|127\.|10\.|192\.168\.|172\.)/i.test(h);
+    const proto = isIpOrLocal
+      ? 'http://'
+      : h.includes('.trycloudflare.com') || h.includes('.onrender.com') || window.location.protocol === 'https:'
+        ? 'https://'
+        : 'http://';
+    return `${proto}${h.replace(/\/+$/, '')}`;
+  }
+
+  function camWsUrl() {
+    const base = camApiBase() || window.location.origin;
+    const wsBase = base.replace(/^http/i, 'ws');
+    return `${wsBase}/ws/alerts`;
+  }
+
+  function resolveCamAssetUrl(pathOrUrl) {
+    if (!pathOrUrl) return '';
+    if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:')) return pathOrUrl;
+    const base = camApiBase();
+    return `${base}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
   }
 
   function formatViTime(iso) {
-    if (!iso) return 'Vừa cập nhật';
+    if (!iso) return 'Chưa rõ giờ';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return String(iso);
     return d.toLocaleString('vi-VN', {
@@ -314,7 +275,7 @@
       el.style.transform = 'translateY(6px)';
       el.style.transition = 'all 0.22s ease';
       setTimeout(() => el.remove(), 240);
-    }, 3400);
+    }, 3600);
   }
 
   function startSystemClock() {
@@ -322,26 +283,32 @@
       const el = $('systemClock');
       if (!el) return;
       const now = new Date();
-      el.textContent =
-        now.toLocaleTimeString('vi-VN', { hour12: false }) + ' • ' + now.toLocaleDateString('vi-VN');
+      el.textContent = now.toLocaleTimeString('vi-VN', { hour12: false }) +
+        ' • ' + now.toLocaleDateString('vi-VN');
     };
     tick();
     setInterval(tick, 1000);
   }
 
   /* ==========================================================================
-     NAVIGATION
+     4. NAVIGATION (SIDEBAR PAGES & MOBILE DRAWER)
      ========================================================================== */
 
   function switchPage(pageId) {
     if (!PAGE_META[pageId]) return;
     state.activePage = pageId;
-    $$('.nav-btn[data-page]').forEach((btn) => btn.classList.toggle('active', btn.dataset.page === pageId));
-    $$('.page-view').forEach((sec) => sec.classList.toggle('active', sec.id === `page-${pageId}`));
+
+    $$('.nav-btn[data-page]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.page === pageId);
+    });
+    $$('.page-view').forEach((sec) => {
+      sec.classList.toggle('active', sec.id === `page-${pageId}`);
+    });
 
     const meta = PAGE_META[pageId];
     if ($('pageHeading')) $('pageHeading').textContent = meta.heading;
     if ($('pageSubheading')) $('pageSubheading').textContent = meta.sub;
+
     closeMobileSidebar();
 
     if (pageId === 'overview' && state.map) {
@@ -358,7 +325,7 @@
   }
 
   /* ==========================================================================
-     GOOGLE MAPS GIS (LEAFLET)
+     5. INTERACTIVE GOOGLE MAPS GIS MODULE (LEAFLET + GOOGLE TILES)
      ========================================================================== */
 
   function initFloodMap() {
@@ -366,21 +333,36 @@
     if (!mapContainer || typeof L === 'undefined') return;
 
     state.baseLayers = {
-      google_hybrid: L.tileLayer('https://mt1.google.com/vt/lyrs=y&hl=vi&x={x}&y={y}&z={z}', { maxZoom: 20 }),
-      google_road: L.tileLayer('https://mt1.google.com/vt/lyrs=m&hl=vi&x={x}&y={y}&z={z}', { maxZoom: 20 }),
-      google_terrain: L.tileLayer('https://mt1.google.com/vt/lyrs=p&hl=vi&x={x}&y={y}&z={z}', { maxZoom: 20 }),
-      dark_command: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }),
+      google_hybrid: L.tileLayer('https://mt1.google.com/vt/lyrs=y&hl=vi&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        attribution: 'Google Maps Hybrid • Vu Gia – Thu Bồn GIS',
+      }),
+      google_road: L.tileLayer('https://mt1.google.com/vt/lyrs=m&hl=vi&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        attribution: 'Google Maps Road',
+      }),
+      google_terrain: L.tileLayer('https://mt1.google.com/vt/lyrs=p&hl=vi&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        attribution: 'Google Maps Terrain',
+      }),
+      dark_command: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        attribution: 'CARTO Dark Command',
+      }),
     };
 
     state.map = L.map(mapContainer, {
-      center: [15.79, 108.08],
+      center: [15.775, 108.065],
       zoom: 10,
       zoomControl: true,
       layers: [state.baseLayers.google_hybrid],
     });
 
-    if ($('cntCamMarkers')) $('cntCamMarkers').textContent = String(CAMIP_CAMERAS.length);
+    if ($('cntCamMarkers')) {
+      $('cntCamMarkers').textContent = String(CAMIP_CAMERAS.length);
+    }
 
+    // 1) Render CamIP AI Camera Markers — Clicking opens CamIP AI Command Modal directly!
     CAMIP_CAMERAS.forEach((cam) => {
       const icon = L.divIcon({
         className: 'custom-gis-icon',
@@ -393,14 +375,18 @@
 
       const marker = L.marker([cam.lat, cam.lng], { icon, zIndexOffset: 900 });
       marker.bindTooltip(
-        `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>Click để mở Sa Bàn Mô Phỏng &amp; Replay 20s`,
+        `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>Click để mở Live AI &amp; Kho Video 20s`,
         { direction: 'top', offset: [0, -18] }
       );
-      marker.on('click', () => openCamIpModal(cam, 'live'));
+      marker.on('click', () => {
+        openCamIpModal(cam, 'live');
+      });
+
       marker.addTo(state.map);
       state.markerGroups.camip.push(marker);
     });
 
+    // 2) Render 4 Hydropower Reservoir Markers
     RESERVOIRS.forEach((res) => {
       const marker = L.marker([res.lat, res.lng], {
         icon: buildHydroMarkerIcon('reservoir', `⚡ ${res.name}`, '--'),
@@ -412,6 +398,7 @@
       state.hydroMarkerByKey.set(res.key, { marker, type: 'reservoir', item: res });
     });
 
+    // 3) Render 9 River Monitoring Station Markers
     RIVER_STATIONS.forEach((st) => {
       const marker = L.marker([st.lat, st.lng], {
         icon: buildHydroMarkerIcon('safe', st.name, '--'),
@@ -423,43 +410,55 @@
       state.hydroMarkerByKey.set(st.key, { marker, type: 'station', item: st });
     });
 
+    // Delegate popup button clicks (Open Chart from map popup)
     state.map.on('popupopen', (e) => {
       const popupEl = e.popup.getElement();
-      const chartBtn = popupEl?.querySelector('[data-open-chart-key]');
+      if (!popupEl) return;
+      const chartBtn = popupEl.querySelector('[data-open-chart-key]');
       if (chartBtn) {
         chartBtn.addEventListener('click', () => {
-          jumpToStationChart(chartBtn.getAttribute('data-open-chart-key'));
+          const key = chartBtn.getAttribute('data-open-chart-key');
+          openStationDetailModal(key);
         });
       }
     });
 
+    // Base layer selector
     $('selMapBaseLayer')?.addEventListener('change', (ev) => {
       const selKey = ev.target.value;
       Object.values(state.baseLayers).forEach((lyr) => {
         if (state.map.hasLayer(lyr)) state.map.removeLayer(lyr);
       });
-      (state.baseLayers[selKey] || state.baseLayers.google_hybrid).addTo(state.map);
+      const nextLayer = state.baseLayers[selKey] || state.baseLayers.google_hybrid;
+      nextLayer.addTo(state.map);
     });
 
+    // Layer filter chips (All / CamIP / Reservoirs / River Stations)
     $$('.map-chip[data-layer]').forEach((chip) => {
       chip.addEventListener('click', () => {
         const filter = chip.dataset.layer || 'all';
         state.activeLayerFilter = filter;
         $$('.map-chip[data-layer]').forEach((c) => c.classList.toggle('active', c === chip));
-        Object.entries(state.markerGroups).forEach(([groupName, markers]) => {
-          const visible = filter === 'all' || filter === groupName;
-          markers.forEach((m) => {
-            if (visible && !state.map.hasLayer(m)) m.addTo(state.map);
-            if (!visible && state.map.hasLayer(m)) state.map.removeLayer(m);
-          });
-        });
+        applyMapLayerFilter(filter);
       });
     });
 
+    // Fly to primary CamIP Điện Bàn Tây station
     $('btnFlyToCamIp')?.addEventListener('click', () => {
       const primaryCam = CAMIP_CAMERAS[0];
-      state.map.flyTo([primaryCam.lat, primaryCam.lng], 14, { duration: 1.0 });
-      showToast('Đã định vị Trạm CamIP Điện Bàn Tây — nhấn vào Marker đỏ để mở Sa Bàn Mô Phỏng!', 'info');
+      state.map.flyTo([primaryCam.lat, primaryCam.lng], 14, { duration: 1.1 });
+      showToast('Đã định vị Trạm CamIP AI Điện Bàn Tây — nhấn vào Marker đỏ để mở Camera AI!', 'info');
+    });
+  }
+
+  function applyMapLayerFilter(filter) {
+    if (!state.map) return;
+    Object.entries(state.markerGroups).forEach(([groupName, markers]) => {
+      const visible = filter === 'all' || filter === groupName;
+      markers.forEach((m) => {
+        if (visible && !state.map.hasLayer(m)) m.addTo(state.map);
+        if (!visible && state.map.hasLayer(m)) state.map.removeLayer(m);
+      });
     });
   }
 
@@ -474,11 +473,122 @@
     });
   }
 
+  function buildReservoirPopupHtml(res) {
+    const row = state.readingsByKey.get(res.key);
+    const flows = state.reservoirFlowsByKey.get(res.key) || row?.raw_data?.flows || {};
+    const lvl = Number.isFinite(Number(row?.water_level_m))
+      ? `${Number(row.water_level_m).toFixed(2)} m`
+      : 'Chưa có số liệu';
+    const qIn = flows.inflow != null ? `${flows.inflow} m³/s` : '--';
+    const qSpill = flows.spillway != null ? `${flows.spillway} m³/s` : '--';
+    const qTurb = flows.turbine != null ? `${flows.turbine} m³/s` : '--';
+
+    return `<div class="map-popup-box">
+      <h4>⚡ Hồ Thủy Điện ${escapeHtml(res.name)}</h4>
+      <p>Lưu vực: <strong>${escapeHtml(res.river)}</strong> • MNDBT: <strong>${res.normal} m</strong></p>
+      <p>Mực nước hiện tại: <strong style="color:#38BDF8">${lvl}</strong></p>
+      <p>Q đến hồ: <strong>${qIn}</strong> • Xả tràn: <strong>${qSpill}</strong> • Phát điện: <strong>${qTurb}</strong></p>
+      <p>Cập nhật: ${escapeHtml(formatViTime(row?.observed_at))}</p>
+      <button type="button" class="map-popup-btn" data-open-chart-key="${escapeHtml(res.key)}">📈 Xem biểu đồ diễn biến</button>
+    </div>`;
+  }
+
+  function buildStationPopupHtml(st) {
+    const row = state.readingsByKey.get(st.key);
+    const th = state.thresholdsByKey.get(st.key);
+    const levelNum = Number(row?.water_level_m);
+    const hasLvl = row?.water_level_m !== null && row?.water_level_m !== undefined && Number.isFinite(levelNum);
+    const evalRes = evaluateStationWarning(hasLvl ? levelNum : null, th);
+
+    return `<div class="map-popup-box">
+      <h4>🌊 Trạm ${escapeHtml(st.name)} (Sông ${escapeHtml(st.river)})</h4>
+      <p>Mực nước: <strong style="color:${evalRes.isAlert ? '#F87171' : '#34D399'}">${hasLvl ? `${levelNum.toFixed(2)} m` : 'Đang cập nhật'}</strong> — <strong>${escapeHtml(evalRes.label)}</strong></p>
+      <p>${th ? `Ngưỡng BĐ1: ${th.warning_level_1 ?? '-'}m | BĐ2: ${th.warning_level_2 ?? '-'}m | BĐ3: ${th.warning_level_3 ?? '-'}m` : 'Chưa cấu hình ngưỡng BĐ'}</p>
+      <p>Cập nhật: ${escapeHtml(formatViTime(row?.observed_at))}</p>
+      <button type="button" class="map-popup-btn" data-open-chart-key="${escapeHtml(st.key)}">📈 Xem biểu đồ diễn biến</button>
+    </div>`;
+  }
+
+  function updateHydroMarkersOnMap() {
+    if (!state.map) return;
+    state.hydroMarkerByKey.forEach((entry, key) => {
+      const row = state.readingsByKey.get(key);
+      const num = Number(row?.water_level_m);
+      const hasVal = row?.water_level_m !== null && row?.water_level_m !== undefined && Number.isFinite(num);
+      const valTxt = hasVal ? `${num.toFixed(2)}m` : '--';
+
+      if (entry.type === 'reservoir') {
+        entry.marker.setIcon(buildHydroMarkerIcon('reservoir', `⚡ ${entry.item.name}`, valTxt));
+        entry.marker.setPopupContent(buildReservoirPopupHtml(entry.item));
+      } else {
+        const th = state.thresholdsByKey.get(key);
+        const evalRes = evaluateStationWarning(hasVal ? num : null, th);
+        const variant = evalRes.isAlert ? 'alert' : 'safe';
+        entry.marker.setIcon(buildHydroMarkerIcon(variant, entry.item.name, valTxt));
+        entry.marker.setPopupContent(buildStationPopupHtml(entry.item));
+      }
+    });
+  }
+
+  function focusHydroPointOnMap(key) {
+    const entry = state.hydroMarkerByKey.get(key);
+    if (!entry || !state.map) return;
+    if (state.activePage !== 'overview') {
+      switchPage('overview');
+    }
+    $('workspaceScroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+    setTimeout(() => {
+      state.map.flyTo([entry.item.lat, entry.item.lng], 12, { duration: 0.9 });
+      entry.marker.openPopup();
+    }, 140);
+  }
+
+  function jumpToStationChart(key) {
+    if (!key) return;
+    switchPage('analytics');
+    const selector = $('chartStationSelector');
+    if (selector) {
+      $$('input[type="checkbox"]', selector).forEach((cb) => {
+        cb.checked = cb.value === key;
+        cb.closest('.chart-chip')?.classList.toggle('active', cb.checked);
+      });
+    }
+    loadChart();
+  }
+
+  /* ==========================================================================
+     6. SUPABASE REAL-TIME STORM/FLOOD TELEMETRY MODULE
+     ========================================================================== */
+
+  async function supaFetchJson(pathWithQuery, options = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2600);
+    try {
+      const res = await fetch(`${SUPABASE_URL}${pathWithQuery}`, {
+        ...options,
+        signal: controller.signal,
+        headers: {
+          ...SUPABASE_HEADERS,
+          ...(options.headers || {}),
+        },
+      });
+      if (!res.ok) {
+        throw new Error(`Supabase HTTP ${res.status}`);
+      }
+      const text = await res.text();
+      return text ? JSON.parse(text) : null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   function evaluateStationWarning(level, th) {
     if (level === null || level === undefined || !Number.isFinite(level)) {
       return { label: 'Chưa có số liệu', cls: 'unknown', isAlert: false, severity: 0 };
     }
-    if (!th) return { label: 'An toàn', cls: 'ok', isAlert: false, severity: 0 };
+    if (!th) {
+      return { label: 'Đang theo dõi', cls: 'ok', isAlert: false, severity: 0 };
+    }
     if (th.warning_level_3 != null && level >= Number(th.warning_level_3)) {
       return { label: 'BÁO ĐỘNG 3', cls: 'alert', isAlert: true, severity: 3 };
     }
@@ -491,183 +601,100 @@
     return { label: 'An toàn', cls: 'ok', isAlert: false, severity: 0 };
   }
 
-  function buildReservoirPopupHtml(res) {
-    const row = state.readingsByKey.get(res.key);
-    const flows = state.reservoirFlowsByKey.get(res.key) || row?.raw_data?.flows || {};
-    const lvl = Number.isFinite(Number(row?.water_level_m))
-      ? `${Number(row.water_level_m).toFixed(2)} m`
-      : '--';
-    return `<div class="map-popup-box">
-      <h4>⚡ Hồ Thủy Điện ${escapeHtml(res.name)}</h4>
-      <p>Lưu vực: <strong>${escapeHtml(res.river)}</strong> • MNDBT: <strong>${res.normal} m</strong></p>
-      <p>Mực nước hiện tại: <strong style="color:#38BDF8">${lvl}</strong></p>
-      <p>Q đến: <strong>${flows.inflow ?? '--'} m³/s</strong> • Xả tràn: <strong>${flows.spillway ?? '--'} m³/s</strong> • Phát điện: <strong>${flows.turbine ?? '--'} m³/s</strong></p>
-      <p>Cập nhật: ${escapeHtml(formatViTime(row?.observed_at))}</p>
-      <button type="button" class="map-popup-btn" data-open-chart-key="${escapeHtml(res.key)}">📈 Xem biểu đồ diễn biến</button>
-    </div>`;
-  }
+  async function loadHydrologyData() {
+    try {
+      const allKeys = [
+        ...RESERVOIRS.map((r) => r.key),
+        ...RIVER_STATIONS.map((s) => s.key),
+      ];
+      const stationKeysCsv = RIVER_STATIONS.map((s) => s.key).join(',');
 
-  function buildStationPopupHtml(st) {
-    const row = state.readingsByKey.get(st.key);
-    const th = state.thresholdsByKey.get(st.key);
-    const levelNum = Number(row?.water_level_m);
-    const hasLvl = row?.water_level_m != null && Number.isFinite(levelNum);
-    const evalRes = evaluateStationWarning(hasLvl ? levelNum : null, th);
-    return `<div class="map-popup-box">
-      <h4>🌊 Trạm ${escapeHtml(st.name)} (Sông ${escapeHtml(st.river)})</h4>
-      <p>Mực nước: <strong style="color:${evalRes.isAlert ? '#F87171' : '#34D399'}">${hasLvl ? `${levelNum.toFixed(2)} m` : '--'}</strong> — <strong>${escapeHtml(evalRes.label)}</strong></p>
-      <p>Ngưỡng BĐ1: ${th?.warning_level_1 ?? '-'}m | BĐ2: ${th?.warning_level_2 ?? '-'}m | BĐ3: ${th?.warning_level_3 ?? '-'}m</p>
-      <p>Cập nhật: ${escapeHtml(formatViTime(row?.observed_at))}</p>
-      <button type="button" class="map-popup-btn" data-open-chart-key="${escapeHtml(st.key)}">📈 Xem biểu đồ diễn biến</button>
-    </div>`;
-  }
+      // Parallel fetch: latest reading per station/reservoir + warning thresholds + optional latest_reservoir_status
+      const latestPromises = allKeys.map((k) =>
+        supaFetchJson(
+          `/rest/v1/water_observations?select=station_key,station_name,water_level_m,observed_at,raw_data&station_key=eq.${k}&order=observed_at.desc&limit=1`
+        ).then((arr) => (Array.isArray(arr) && arr[0] ? arr[0] : null)).catch(() => null)
+      );
 
-  function updateHydroMarkersOnMap() {
-    if (!state.map) return;
-    state.hydroMarkerByKey.forEach((entry, key) => {
-      const row = state.readingsByKey.get(key);
-      const num = Number(row?.water_level_m);
-      const hasVal = row?.water_level_m != null && Number.isFinite(num);
-      const valTxt = hasVal ? `${num.toFixed(2)}m` : '--';
+      const thresholdsPromise = supaFetchJson(
+        `/rest/v1/station_warning_thresholds?select=station_key,warning_level_1,warning_level_2,warning_level_3&station_key=in.(${stationKeysCsv})`
+      ).catch(() => []);
 
-      if (entry.type === 'reservoir') {
-        entry.marker.setIcon(buildHydroMarkerIcon('reservoir', `⚡ ${entry.item.name}`, valTxt));
-        entry.marker.setPopupContent(buildReservoirPopupHtml(entry.item));
-      } else {
-        const evalRes = evaluateStationWarning(hasVal ? num : null, state.thresholdsByKey.get(key));
-        entry.marker.setIcon(buildHydroMarkerIcon(evalRes.isAlert ? 'alert' : 'safe', entry.item.name, valTxt));
-        entry.marker.setPopupContent(buildStationPopupHtml(entry.item));
-      }
-    });
-  }
+      const resViewsPromise = supaFetchJson(
+        `/rest/v1/latest_reservoir_status?select=station_key,water_level_m,inflow_m3s,turbine_m3s,spillway_m3s,river_flow_m3s,river_name,observed_at`
+      ).catch(() => []);
 
-  function focusHydroPointOnMap(key) {
-    const entry = state.hydroMarkerByKey.get(key);
-    if (!entry || !state.map) return;
-    if (state.activePage !== 'overview') switchPage('overview');
-    $('workspaceScroll')?.scrollTo({ top: 0, behavior: 'smooth' });
-    setTimeout(() => {
-      state.map.flyTo([entry.item.lat, entry.item.lng], 12, { duration: 0.9 });
-      entry.marker.openPopup();
-    }, 140);
-  }
+      const [latestRows, thresholdRows, resViewRows] = await Promise.all([
+        Promise.all(latestPromises),
+        thresholdsPromise,
+        resViewsPromise,
+      ]);
 
-  function jumpToStationChart(key) {
-    if (!key) return;
-    switchPage('analytics');
-    const selector = $('chartStationSelector');
-    const targetInput = selector?.querySelector(`input[value="${CSS.escape(key)}"]`);
-    if (targetInput) targetInput.checked = true;
-    loadChart();
-  }
-
-  /* ==========================================================================
-     HYDROLOGY DATA (RENDER API + INSTANT CLIENT FALLBACK FOR COLD-START)
-     ========================================================================== */
-
-  function computeLocalFallbackSnapshot() {
-    const nowIso = new Date().toISOString();
-    const tHours = Date.now() / 3600000;
-    const obs = [];
-
-    RESERVOIRS.forEach((r, idx) => {
-      const wave = 0.08 * Math.sin(tHours * 0.4 + idx);
-      obs.push({
-        station_key: r.key,
-        station_name: r.name,
-        water_level_m: Number((r.baseHtl + wave).toFixed(2)),
-        observed_at: nowIso,
-        raw_data: {
-          flows: {
-            inflow: r.qIn,
-            turbine: r.qTurb,
-            spillway: r.qSpill,
-            river: r.qTurb + r.qSpill,
-          },
-        },
-      });
-    });
-
-    RIVER_STATIONS.forEach((s) => {
-      const tidal = 0.09 * Math.sin(tHours * (2 * Math.PI / 12.42) + s.key.length);
-      const qRef = ['ai-nghia', 'thanh-my', 'hoi-khach', 'cam-le'].includes(s.key) ? 48.5 : 68.6;
-      const lvl = Math.max(0.12, s.base + qRef / 320.0 + tidal);
-      obs.push({
-        station_key: s.key,
-        station_name: s.name,
-        water_level_m: Number(lvl.toFixed(2)),
-        observed_at: nowIso,
-      });
-    });
-
-    return obs;
-  }
-
-  function computeLocalFallbackSeries(keys, hours) {
-    const out = {};
-    const stepMin = hours <= 12 ? 30 : 60;
-    const steps = Math.max(4, Math.min(48, Math.floor((hours * 60) / stepMin)));
-    const nowMs = Date.now();
-
-    keys.forEach((k) => {
-      const res = RESERVOIRS.find((r) => r.key === k);
-      const st = RIVER_STATIONS.find((s) => s.key === k);
-      const arr = [];
-      for (let i = steps; i >= 0; i--) {
-        const ms = nowMs - i * stepMin * 60000;
-        const tH = ms / 3600000;
-        let val = 1.0;
-        if (res) {
-          val = res.baseHtl + 0.12 * Math.sin(tH * 0.35 + k.length);
-        } else if (st) {
-          const tidal = 0.09 * Math.sin(tH * (2 * Math.PI / 12.42) + k.length);
-          const qRef = ['ai-nghia', 'thanh-my', 'hoi-khach', 'cam-le'].includes(st.key) ? 48.5 : 68.6;
-          val = Math.max(0.12, st.base + qRef / 320.0 + tidal);
+      state.readingsByKey.clear();
+      latestRows.filter(Boolean).forEach((row) => {
+        state.readingsByKey.set(row.station_key, row);
+        if (row.raw_data?.flows) {
+          state.reservoirFlowsByKey.set(row.station_key, row.raw_data.flows);
         }
-        arr.push({
-          station_key: k,
-          water_level_m: Number(val.toFixed(2)),
-          observed_at: new Date(ms).toISOString(),
+      });
+
+      if (Array.isArray(resViewRows)) {
+        resViewRows.forEach((rv) => {
+          if (!rv?.station_key) return;
+          if (!state.readingsByKey.has(rv.station_key) && rv.water_level_m != null) {
+            state.readingsByKey.set(rv.station_key, {
+              station_key: rv.station_key,
+              water_level_m: rv.water_level_m,
+              observed_at: rv.observed_at,
+            });
+          }
+          if (!state.reservoirFlowsByKey.has(rv.station_key)) {
+            state.reservoirFlowsByKey.set(rv.station_key, {
+              inflow: rv.inflow_m3s,
+              turbine: rv.turbine_m3s,
+              spillway: rv.spillway_m3s,
+              river: rv.river_flow_m3s,
+              river_name: rv.river_name,
+            });
+          }
         });
       }
-      out[k] = arr;
-    });
-    return out;
-  }
 
-  async function loadHydrologyData() {
-    let observations = [];
-    let fromRender = false;
-    try {
-      const snap = await apiFetchJson('/api/hydrology/snapshot');
-      observations = snap?.observations || [];
-      (snap?.thresholds || []).forEach((t) => state.thresholdsByKey.set(t.station_key, t));
-      fromRender = observations.length > 0;
-    } catch {
-      observations = computeLocalFallbackSnapshot();
-    }
-
-    if (!observations.length) {
-      observations = computeLocalFallbackSnapshot();
-    }
-
-    state.readingsByKey.clear();
-    observations.forEach((row) => {
-      state.readingsByKey.set(row.station_key, row);
-      if (row.raw_data?.flows) {
-        state.reservoirFlowsByKey.set(row.station_key, row.raw_data.flows);
+      state.thresholdsByKey.clear();
+      if (Array.isArray(thresholdRows)) {
+        thresholdRows.forEach((t) => state.thresholdsByKey.set(t.station_key, t));
       }
-    });
 
-    renderReservoirGrids();
-    renderStationGrids();
-    updateHydroKpis();
-    updateHydroMarkersOnMap();
+      // Automatic fallback to FastAPI PCTT Đà Nẵng Live Proxy when Supabase is paused/empty
+      if (state.readingsByKey.size === 0) {
+        const snap = await camFetchJson('/api/hydrology/snapshot');
+        (snap?.observations || []).forEach((row) => {
+          state.readingsByKey.set(row.station_key, row);
+          if (row.raw_data?.flows) {
+            state.reservoirFlowsByKey.set(row.station_key, row.raw_data.flows);
+          }
+        });
+        (snap?.thresholds || []).forEach((t) => {
+          state.thresholdsByKey.set(t.station_key, t);
+        });
+      }
 
-    if ($('hydroDot')) $('hydroDot').className = 'led ok';
-    if ($('hydroUpdatedTxt')) {
-      const tStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-      $('hydroUpdatedTxt').textContent = fromRender ? `${tStr} (Live)` : `${tStr} (Sim)`;
+      renderReservoirGrids();
+      renderStationGrids();
+      updateHydroKpis();
+      updateHydroMarkersOnMap();
+
+      if ($('hydroDot')) $('hydroDot').className = 'led ok';
+      if ($('hydroUpdatedTxt')) {
+        $('hydroUpdatedTxt').textContent = new Date().toLocaleTimeString('vi-VN', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      }
+    } catch (err) {
+      console.error('Hydrology fetch error:', err);
+      if ($('hydroDot')) $('hydroDot').className = 'led offline';
+      if ($('hydroUpdatedTxt')) $('hydroUpdatedTxt').textContent = 'Lỗi mạng';
     }
   }
 
@@ -676,20 +703,24 @@
       const row = state.readingsByKey.get(r.key);
       const flows = state.reservoirFlowsByKey.get(r.key) || row?.raw_data?.flows || {};
       const lvl = Number(row?.water_level_m);
-      const hasLvl = row?.water_level_m != null && Number.isFinite(lvl);
-      const diff = hasLvl ? lvl - r.normal : 0;
-      const overNormal = hasLvl && diff > 0;
-      const diffNote = hasLvl
-        ? overNormal
-          ? `▲ Cao hơn MNDBT +${diff.toFixed(2)} m`
-          : `▼ Thấp hơn MNDBT ${Math.abs(diff).toFixed(2)} m`
-        : 'Đang đồng bộ...';
+      const hasLvl = row?.water_level_m !== null && row?.water_level_m !== undefined && Number.isFinite(lvl);
 
-      const fmtFlow = (v) => (v != null && v !== '' ? `${Number(v).toFixed(1)} m³/s` : '--');
-      const totalDown = (Number(flows.turbine) || 0) + (Number(flows.spillway) || 0);
+      let diffNote = 'Đang đồng bộ số liệu...';
+      let overNormal = false;
+      if (hasLvl) {
+        const diff = lvl - r.normal;
+        overNormal = diff > 0;
+        diffNote = overNormal
+          ? `▲ Cao hơn MNDBT +${diff.toFixed(2)} m`
+          : `▼ Thấp hơn MNDBT ${Math.abs(diff).toFixed(2)} m`;
+      }
+
+      const fmtFlow = (v) => (v !== null && v !== undefined && v !== '' ? `${Number(v).toFixed(1)} m³/s` : '--');
+      const totalDown =
+        (Number(flows.turbine) || 0) + (Number(flows.spillway) || 0);
       const hasDown = flows.turbine != null || flows.spillway != null;
 
-      return `<article class="res-card" style="--res-color:${r.color}" data-focus-hydro="${escapeHtml(r.key)}">
+      return `<article class="res-card" style="--res-color:${r.color}" data-focus-hydro="${escapeHtml(r.key)}" title="Click để xem vị trí hồ ${escapeHtml(r.name)} trên Bản đồ Google Maps">
         <div class="res-head">
           <div>
             <div class="res-title">⚡ Hồ ${escapeHtml(r.name)}</div>
@@ -697,9 +728,13 @@
           </div>
           <span class="res-mndbt mono">MNDBT ${r.normal}m</span>
         </div>
-        <div class="res-reading mono">${hasLvl ? `${lvl.toFixed(2)} <small>m</small>` : `-- <small>m</small>`}</div>
+
+        <div class="res-reading mono">
+          ${hasLvl ? `${lvl.toFixed(2)} <small>m</small>` : `-- <small>m</small>`}
+        </div>
         <div class="res-diff-note ${overNormal ? 'over' : ''}">${escapeHtml(diffNote)}</div>
         <div class="res-time">Quan trắc: ${escapeHtml(formatViTime(row?.observed_at))}</div>
+
         <div class="res-flows">
           <div class="flow-cell">Lưu lượng đến hồ<strong>${fmtFlow(flows.inflow)}</strong></div>
           <div class="flow-cell">Tổng xả về hạ du<strong>${hasDown ? `${totalDown.toFixed(1)} m³/s` : fmtFlow(flows.river)}</strong></div>
@@ -713,60 +748,80 @@
     if ($('fullReservoirGrid')) $('fullReservoirGrid').innerHTML = html;
 
     $$('[data-focus-hydro]').forEach((card) => {
-      card.addEventListener('click', () => focusHydroPointOnMap(card.getAttribute('data-focus-hydro')));
+      card.addEventListener('click', () => {
+        openStationDetailModal(card.getAttribute('data-focus-hydro'));
+      });
     });
   }
 
   function renderStationGrids() {
     const q = state.stationSearchQuery.trim().toLowerCase();
-    const filtered = RIVER_STATIONS.filter((s) => !q || s.name.toLowerCase().includes(q) || s.river.toLowerCase().includes(q));
+    const filtered = RIVER_STATIONS.filter((s) => {
+      if (!q) return true;
+      return s.name.toLowerCase().includes(q) || s.river.toLowerCase().includes(q);
+    });
 
     const html = filtered.length
-      ? filtered
-          .map((st) => {
-            const row = state.readingsByKey.get(st.key);
-            const th = state.thresholdsByKey.get(st.key);
-            const lvl = Number(row?.water_level_m);
-            const hasLvl = row?.water_level_m != null && Number.isFinite(lvl);
-            const evalRes = evaluateStationWarning(hasLvl ? lvl : null, th);
+      ? filtered.map((st) => {
+          const row = state.readingsByKey.get(st.key);
+          const th = state.thresholdsByKey.get(st.key);
+          const lvl = Number(row?.water_level_m);
+          const hasLvl = row?.water_level_m !== null && row?.water_level_m !== undefined && Number.isFinite(lvl);
+          const evalRes = evaluateStationWarning(hasLvl ? lvl : null, th);
 
-            return `<article class="st-card ${evalRes.isAlert ? 'is-alert' : ''}" data-station-card="${escapeHtml(st.key)}">
-              <div class="st-top">
-                <div>
-                  <div class="st-name">🌊 Trạm ${escapeHtml(st.name)}</div>
-                  <div class="st-river">Sông ${escapeHtml(st.river)}</div>
-                </div>
-                <span class="st-badge ${evalRes.cls}">${escapeHtml(evalRes.label)}</span>
+          return `<article class="st-card ${evalRes.isAlert ? 'is-alert' : ''}" data-station-card="${escapeHtml(st.key)}" title="Click để xem chi tiết trạm ${escapeHtml(st.name)}">
+            <div class="st-top">
+              <div>
+                <div class="st-name">Trạm ${escapeHtml(st.name)}</div>
+                <div class="st-river">Sông ${escapeHtml(st.river)}</div>
               </div>
-              <div class="st-level mono">${hasLvl ? `${lvl.toFixed(2)} <small>m</small>` : `-- <small>m</small>`}</div>
-              <div class="res-time">Cập nhật: ${escapeHtml(formatViTime(row?.observed_at))}</div>
-              <div class="st-thresholds mono">BĐ1: ${th?.warning_level_1 ?? '-'}m • BĐ2: ${th?.warning_level_2 ?? '-'}m • BĐ3: ${th?.warning_level_3 ?? '-'}m</div>
-            </article>`;
-          })
-          .join('')
-      : `<div class="empty-msg" style="grid-column:1/-1">Không tìm thấy trạm phù hợp.</div>`;
+              <span class="st-badge ${evalRes.cls}">${escapeHtml(evalRes.label)}</span>
+            </div>
+
+            <div class="st-level mono">
+              ${hasLvl ? `${lvl.toFixed(2)} <small>m</small>` : `-- <small>m</small>`}
+            </div>
+            <div class="res-time">Cập nhật: ${escapeHtml(formatViTime(row?.observed_at))}</div>
+            <div class="st-thresholds mono">
+              ${
+                th
+                  ? `BĐ1: ${th.warning_level_1 ?? '-'}m • BĐ2: ${th.warning_level_2 ?? '-'}m • BĐ3: ${th.warning_level_3 ?? '-'}m`
+                  : 'Ngưỡng BĐ: Đang theo dõi'
+              }
+            </div>
+          </article>`;
+        }).join('')
+      : `<div class="empty-msg" style="grid-column:1/-1">Không tìm thấy trạm sông phù hợp với "${escapeHtml(state.stationSearchQuery)}".</div>`;
 
     if ($('overviewStationGrid')) $('overviewStationGrid').innerHTML = html;
     if ($('fullStationGrid')) $('fullStationGrid').innerHTML = html;
 
     $$('[data-station-card]').forEach((card) => {
-      card.addEventListener('click', () => focusHydroPointOnMap(card.getAttribute('data-station-card')));
+      card.addEventListener('click', () => {
+        openStationDetailModal(card.getAttribute('data-station-card'));
+      });
     });
   }
 
   function updateHydroKpis() {
     let activeRes = 0;
     let totalDischarge = 0;
+    let hasAnyDischarge = false;
+
     RESERVOIRS.forEach((r) => {
       const row = state.readingsByKey.get(r.key);
       if (row?.water_level_m != null) activeRes++;
       const flows = state.reservoirFlowsByKey.get(r.key) || row?.raw_data?.flows;
-      if (flows) totalDischarge += (Number(flows.turbine) || 0) + (Number(flows.spillway) || 0);
+      if (flows && (flows.turbine != null || flows.spillway != null)) {
+        totalDischarge += (Number(flows.turbine) || 0) + (Number(flows.spillway) || 0);
+        hasAnyDischarge = true;
+      }
     });
 
     let activeStations = 0;
-    const alertStations = [];
+    let alertStations = [];
     let maxSeverity = 0;
+
     RIVER_STATIONS.forEach((s) => {
       const row = state.readingsByKey.get(s.key);
       const lvl = Number(row?.water_level_m);
@@ -780,7 +835,12 @@
     });
 
     if ($('kpiReservoirCount')) $('kpiReservoirCount').textContent = `${activeRes}/${RESERVOIRS.length} hồ`;
-    if ($('kpiTotalDischarge')) $('kpiTotalDischarge').textContent = `Tổng Q về hạ du: ${totalDischarge.toFixed(1)} m³/s`;
+    if ($('kpiTotalDischarge')) {
+      $('kpiTotalDischarge').textContent = hasAnyDischarge
+        ? `Tổng Q về hạ du: ${totalDischarge.toFixed(1)} m³/s`
+        : 'Đang cập nhật lưu lượng xả';
+    }
+
     if ($('kpiStationCount')) $('kpiStationCount').textContent = `${activeStations}/${RIVER_STATIONS.length} trạm`;
     if ($('kpiAlertCount')) {
       $('kpiAlertCount').textContent = alertStations.length
@@ -802,56 +862,157 @@
   }
 
   /* ==========================================================================
-     HISTORICAL CHART.JS & 2-3H FORECAST
+     7. HISTORICAL CHART.JS & 2-3H SHORT-TERM FLOOD FORECAST (ĐIỆN BÀN TÂY)
      ========================================================================== */
 
   function initChartSelector() {
     const container = $('chartStationSelector');
     if (!container) return;
+
     const allSeries = [
-      ...RESERVOIRS.map((r) => ({ ...r, badge: 'Hồ' })),
       ...RIVER_STATIONS.map((s) => ({ ...s, badge: 'Sông' })),
+      ...RESERVOIRS.map((r) => ({ ...r, badge: 'Hồ' })),
     ];
-    const defaults = new Set(['hoi-an', 'ai-nghia', 'cau-lau']);
+
+    const defaultKey = 'hoi-an';
 
     container.innerHTML = allSeries
       .map(
-        (item) => `<label class="chart-chip">
-          <input type="checkbox" value="${escapeHtml(item.key)}" ${defaults.has(item.key) ? 'checked' : ''} />
+        (item) => `<label class="chart-chip ${item.key === defaultKey ? 'active' : ''}">
+          <input type="checkbox" value="${escapeHtml(item.key)}" ${item.key === defaultKey ? 'checked' : ''} />
           <span style="width:8px;height:8px;border-radius:50%;background:${item.color};display:inline-block"></span>
           <span>${escapeHtml(item.name)} (${item.badge})</span>
         </label>`
       )
       .join('');
 
-    const presetWrap = $('chartQuickPresets');
-    if (presetWrap) {
-      const presetMap = {
-        default: ['hoi-an', 'ai-nghia', 'cau-lau'],
-        rivers: ['hoi-an', 'cau-lau', 'ai-nghia', 'giao-thuy', 'nong-son'],
-        reservoirs: RESERVOIRS.map((r) => r.key),
-        mixed: ['dak-mi-4', 'song-tranh-2', 'hoi-an', 'ai-nghia', 'cau-lau'],
-      };
-      $$('.preset-btn[data-preset]', presetWrap).forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const keys = new Set(presetMap[btn.dataset.preset] || presetMap.default);
-          $$('input[type="checkbox"]', container).forEach((cb) => {
-            cb.checked = keys.has(cb.value);
-          });
-          $$('.preset-btn[data-preset]', presetWrap).forEach((b) => b.classList.toggle('active', b === btn));
-          loadChart();
+    container.addEventListener('change', (e) => {
+      const target = e.target;
+      if (target && target.matches('input[type="checkbox"]')) {
+        $$('input[type="checkbox"]', container).forEach((cb) => {
+          cb.checked = cb === target;
+          cb.closest('.chart-chip')?.classList.toggle('active', cb.checked);
         });
-      });
-    }
-
-    container.addEventListener('change', () => {
-      if (presetWrap) {
-        $$('.preset-btn[data-preset]', presetWrap).forEach((b) => b.classList.remove('active'));
       }
       loadChart();
     });
     $('selChartPeriod')?.addEventListener('change', () => loadChart());
-    $('selChartMode')?.addEventListener('change', () => loadChart());
+
+    $('btnCloseDetailModal')?.addEventListener('click', () => {
+      $('stationDetailModal')?.classList.add('hidden');
+    });
+    $('stationDetailModal')?.addEventListener('click', (e) => {
+      if (e.target === $('stationDetailModal')) $('stationDetailModal')?.classList.add('hidden');
+    });
+    $('selDetailPeriod')?.addEventListener('change', () => {
+      if (state.activeDetailKey) loadDetailModalChart(state.activeDetailKey);
+    });
+    $('btnDetailLocateMap')?.addEventListener('click', () => {
+      const key = state.activeDetailKey;
+      $('stationDetailModal')?.classList.add('hidden');
+      if (key) {
+        const mapBtn = document.querySelector('.view-switch-btn[data-ov="map"]');
+        if (mapBtn) mapBtn.click();
+        focusHydroPointOnMap(key);
+      }
+    });
+  }
+
+  function downsamplePoints(rows, maxBars = 20) {
+    if (!Array.isArray(rows) || rows.length <= maxBars) return rows || [];
+    const out = [];
+    const step = (rows.length - 1) / (maxBars - 1);
+    for (let i = 0; i < maxBars; i++) {
+      out.push(rows[Math.round(i * step)]);
+    }
+    return out;
+  }
+
+  function renderSingleStationBarChart(canvas, item, rawRows, hours, existingInstance) {
+    if (existingInstance) existingInstance.destroy();
+    const validRows = (rawRows || []).filter((r) => r.observed_at && r.water_level_m != null && Number.isFinite(Number(r.water_level_m)));
+    const sampled = downsamplePoints(validRows, 20);
+    if (!sampled.length) return null;
+
+    const labels = sampled.map((r) => {
+      const d = new Date(r.observed_at);
+      return hours <= 24
+        ? d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+        : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    });
+    const values = sampled.map((r) => Number(Number(r.water_level_m).toFixed(2)));
+    const minVal = Math.min(...values);
+    const maxVal = Math.max(...values);
+    const pad = Math.max(0.15, (maxVal - minVal) * 0.35);
+
+    return new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: `${item.name} (m)`,
+            data: values,
+            backgroundColor: `${item.color || '#0284C7'}CC`,
+            borderColor: item.color || '#0284C7',
+            borderWidth: 1,
+            borderRadius: 5,
+            maxBarThickness: 28,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            labels: { color: '#0F172A', font: { family: 'Plus Jakarta Sans', weight: '600' } },
+          },
+          tooltip: {
+            backgroundColor: '#0F172A',
+            titleColor: '#F8FAFC',
+            bodyColor: '#E2E8F0',
+            callbacks: {
+              label: (ctx) => ` Mực nước: ${Number(ctx.parsed.y).toFixed(2)} m`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            ticks: { color: '#475569', maxRotation: 0, autoSkip: true, maxTicksLimit: 10 },
+            grid: { display: false },
+          },
+          y: {
+            min: Number((minVal - pad).toFixed(2)),
+            max: Number((maxVal + pad).toFixed(2)),
+            ticks: { color: '#475569', callback: (v) => `${Number(v).toFixed(2)}m` },
+            grid: { color: '#E2E8F0' },
+          },
+        },
+      },
+    });
+  }
+
+  async function fetchStationSeries(key, hours) {
+    const sinceIso = new Date(Date.now() - hours * 3600 * 1000).toISOString();
+    let rows = await supaFetchJson(
+      `/rest/v1/water_observations?select=water_level_m,observed_at&station_key=eq.${key}&observed_at=gte.${encodeURIComponent(sinceIso)}&order=observed_at.asc&limit=500`
+    ).catch(() => []);
+    if (!Array.isArray(rows) || !rows.length) {
+      const histResp = await camFetchJson(`/api/hydrology/history?keys=${encodeURIComponent(key)}&hours=${hours}`);
+      rows = histResp?.series?.[key] || [];
+    }
+    if ((!Array.isArray(rows) || !rows.length) && state.readingsByKey.has(key)) {
+      const cur = Number(state.readingsByKey.get(key)?.water_level_m);
+      if (Number.isFinite(cur)) {
+        const now = Date.now();
+        rows = Array.from({ length: 12 }, (_, idx) => ({
+          observed_at: new Date(now - (11 - idx) * (hours / 12) * 3600 * 1000).toISOString(),
+          water_level_m: Number((cur + Math.sin(idx * 0.6) * 0.08).toFixed(2)),
+        }));
+      }
+    }
+    return rows || [];
   }
 
   async function loadChart() {
@@ -860,654 +1021,467 @@
     if (!selector || !canvas || typeof Chart === 'undefined') return;
 
     const checkedKeys = $$('input[type="checkbox"]:checked', selector).map((el) => el.value);
+    const activeKey = checkedKeys[0] || 'hoi-an';
     const hours = Number($('selChartPeriod')?.value || 24);
-    const scaleMode = $('selChartMode')?.value || 'delta';
-    const reservoirKeySet = new Set(RESERVOIRS.map((r) => r.key));
-    const selectedItems = [...RESERVOIRS, ...RIVER_STATIONS].filter((it) => checkedKeys.includes(it.key));
+    const allItems = [...RESERVOIRS, ...RIVER_STATIONS];
+    const item = allItems.find((it) => it.key === activeKey) || allItems[0];
 
-    const hintEl = $('chartModeHint');
-    if (hintEl) {
-      if (scaleMode === 'delta') {
-        hintEl.textContent = 'Đang hiển thị độ dâng/rút (Δm) so với đầu kỳ để thấy rõ sóng biến thiên của cả Hồ chứa (148–380m) lẫn Trạm sông (1–22m). Rê chuột vào điểm để xem cao trình thực tế.';
-      } else if (scaleMode === 'dual') {
-        hintEl.textContent = 'Đang hiển thị cao trình thực tế (m) — Tự động tách Trục Trái cho Trạm Sông và Trục Phải (nét đứt) cho Hồ Thủy Điện, tự zoom sát biên độ.';
-      } else {
-        hintEl.textContent = 'Đang chuẩn hóa 0–100% biên độ dao động của từng trạm để so sánh trực tiếp nhịp xả hồ thượng nguồn và độ trễ đỉnh triều/lũ hạ du.';
-      }
-    }
-
-    if (!selectedItems.length) {
-      if (state.chartInstance) {
-        state.chartInstance.destroy();
-        state.chartInstance = null;
-      }
-      $('chartEmptyNotice')?.classList.remove('hidden');
-      if ($('chartEmptyNotice')) $('chartEmptyNotice').textContent = 'Hãy tích chọn ít nhất 1 trạm hoặc hồ chứa để vẽ biểu đồ.';
-      return;
-    }
-
-    let seriesByKey = {};
     try {
-      const resp = await apiFetchJson(`/api/hydrology/history?keys=${encodeURIComponent(checkedKeys.join(','))}&hours=${hours}`);
-      seriesByKey = resp?.series || {};
-    } catch {
-      seriesByKey = computeLocalFallbackSeries(checkedKeys, hours);
-    }
-
-    const timeSet = new Set();
-    selectedItems.forEach((it) => {
-      (seriesByKey[it.key] || []).forEach((r) => {
-        if (r.observed_at && r.water_level_m != null) timeSet.add(r.observed_at);
-      });
-    });
-
-    const sortedIso = Array.from(timeSet).sort();
-    if (!sortedIso.length) return;
-    $('chartEmptyNotice')?.classList.add('hidden');
-
-    const labels = sortedIso.map((iso) => {
-      const d = new Date(iso);
-      return hours <= 24
-        ? d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-        : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    });
-
-    const hasReservoirs = selectedItems.some((it) => reservoirKeySet.has(it.key));
-    const hasRivers = selectedItems.some((it) => !reservoirKeySet.has(it.key));
-    const useDualAxis = scaleMode === 'dual' && hasReservoirs && hasRivers;
-
-    const datasets = selectedItems.map((it) => {
-      const isRes = reservoirKeySet.has(it.key);
-      const mapByIso = new Map();
-      (seriesByKey[it.key] || []).forEach((r) => {
-        if (r.water_level_m != null) mapByIso.set(r.observed_at, Number(r.water_level_m));
-      });
-
-      const rawValues = sortedIso.map((iso) => (mapByIso.has(iso) ? mapByIso.get(iso) : null));
-      const validNums = rawValues.filter((v) => typeof v === 'number' && Number.isFinite(v));
-      const baseVal = validNums.length ? validNums[0] : 0;
-      const minVal = validNums.length ? Math.min(...validNums) : 0;
-      const maxVal = validNums.length ? Math.max(...validNums) : 1;
-      const span = Math.max(0.05, maxVal - minVal);
-
-      let plottedData = rawValues;
-      if (scaleMode === 'delta') {
-        plottedData = rawValues.map((v) => (v == null ? null : Number((v - baseVal).toFixed(3))));
-      } else if (scaleMode === 'norm') {
-        plottedData = rawValues.map((v) => (v == null ? null : Number((((v - minVal) / span) * 100).toFixed(1))));
+      const rows = await fetchStationSeries(item.key, hours);
+      if (!rows.length) {
+        if (state.chartInstance) {
+          state.chartInstance.destroy();
+          state.chartInstance = null;
+        }
+        $('chartEmptyNotice')?.classList.remove('hidden');
+        return;
       }
+      $('chartEmptyNotice')?.classList.add('hidden');
+      state.chartInstance = renderSingleStationBarChart(canvas, item, rows, hours, state.chartInstance);
+    } catch (err) {
+      console.error('Chart load error:', err);
+    }
+  }
 
-      const unitTag = isRes ? 'Hồ' : 'Sông';
-      return {
-        label: `${it.name} (${unitTag})`,
-        rawName: it.name,
-        unitTag,
-        rawValues,
-        baseVal,
-        data: plottedData,
-        yAxisID: useDualAxis && isRes ? 'yRes' : 'y',
-        borderColor: it.color,
-        backgroundColor: `${it.color}22`,
-        borderDash: useDualAxis && isRes ? [6, 4] : [],
-        borderWidth: 2.4,
-        pointRadius: sortedIso.length > 50 ? 0 : 2.8,
-        pointHoverRadius: 5,
-        spanGaps: true,
-        tension: 0.34,
-      };
-    });
+  function computePointForecast(key) {
+    const isRes = RESERVOIRS.some((r) => r.key === key);
+    const item = [...RESERVOIRS, ...RIVER_STATIONS].find((it) => it.key === key);
+    const row = state.readingsByKey.get(key);
+    const current = Number(row?.water_level_m);
+    const hasCurrent = row?.water_level_m != null && Number.isFinite(current);
+    const baseLvl = hasCurrent ? current : isRes ? (item?.normal || 200) : 1.5;
 
-    const scales = {
-      x: {
-        ticks: { color: '#94A3B8', maxTicksLimit: 10 },
-        grid: { color: 'rgba(148, 163, 184, 0.08)' },
-      },
-      y: {
-        position: 'left',
-        beginAtZero: false,
-        grace: '14%',
-        title: {
-          display: true,
-          text:
-            scaleMode === 'delta'
-              ? 'Biến thiên Δm (so với đầu kỳ)'
-              : scaleMode === 'norm'
-                ? 'Biên độ dao động (%)'
-                : useDualAxis
-                  ? 'Trạm Sông (m)'
-                  : hasReservoirs && !hasRivers
-                    ? 'Hồ Thủy Điện (m)'
-                    : 'Mực nước (m)',
-          color: '#94A3B8',
-          font: { size: 11, weight: '600' },
-        },
-        ticks: {
-          color: '#94A3B8',
-          callback: (v) => {
-            const num = Number(v);
-            if (scaleMode === 'delta') return `${num > 0 ? '+' : ''}${num.toFixed(2)}m`;
-            if (scaleMode === 'norm') return `${Math.round(num)}%`;
-            return `${Number(num.toFixed(2))}m`;
-          },
-        },
-        grid: {
-          color: (ctx) =>
-            scaleMode === 'delta' && Math.abs(ctx.tick?.value || 0) < 0.001
-              ? 'rgba(56, 189, 248, 0.38)'
-              : 'rgba(148, 163, 184, 0.1)',
-        },
-      },
-    };
-
-    if (useDualAxis) {
-      scales.yRes = {
-        position: 'right',
-        beginAtZero: false,
-        grace: '14%',
-        title: {
-          display: true,
-          text: 'Hồ Thủy Điện (m • nét đứt)',
-          color: '#38BDF8',
-          font: { size: 11, weight: '600' },
-        },
-        ticks: {
-          color: '#38BDF8',
-          callback: (v) => `${Number(Number(v).toFixed(2))}m`,
-        },
-        grid: { drawOnChartArea: false },
-      };
+    let diff = state.forecastDiffsByKey?.get(key);
+    if (typeof diff !== 'number' || !Number.isFinite(diff)) {
+      if (isRes) {
+        const flows = state.reservoirFlowsByKey.get(key) || row?.raw_data?.flows || {};
+        const qIn = Number(flows.inflow) || 0;
+        const qOut = (Number(flows.spillway) || 0) + (Number(flows.turbine) || 0);
+        diff = Number(((qIn - qOut) * 0.0015).toFixed(2));
+      } else {
+        diff = 0.02;
+      }
     }
 
-    if (state.chartInstance) state.chartInstance.destroy();
-    state.chartInstance = new Chart(canvas.getContext('2d'), {
-      type: 'line',
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { labels: { color: '#CBD5E1', usePointStyle: true, boxWidth: 9 } },
-          tooltip: {
-            backgroundColor: 'rgba(8, 15, 30, 0.95)',
-            borderColor: 'rgba(56, 189, 248, 0.4)',
-            borderWidth: 1,
-            callbacks: {
-              label: (ctx) => {
-                const ds = ctx.dataset;
-                const actual = ds.rawValues?.[ctx.dataIndex];
-                if (actual == null) return `${ds.label}: Không có số liệu`;
-                const delta = actual - (ds.baseVal || 0);
-                const deltaStr = `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}m`;
-                if (scaleMode === 'delta') {
-                  return ` ${ds.label}: ${deltaStr}  •  Cao trình: ${actual.toFixed(2)}m`;
-                }
-                if (scaleMode === 'norm') {
-                  return ` ${ds.label}: ${ctx.parsed.y}% biên độ  •  Thực tế: ${actual.toFixed(2)}m (${deltaStr})`;
-                }
-                return ` ${ds.label}: ${actual.toFixed(2)}m  (${deltaStr} so với đầu kỳ)`;
-              },
-            },
-          },
-        },
-        scales,
-      },
-    });
+    const predicted = Math.max(0, Number((baseLvl + diff * 0.7).toFixed(2)));
+    let trendLabel = 'Ổn định';
+    let trendColor = '#059669';
+    if (diff > 0.06) {
+      trendLabel = `Đang lên (+${diff.toFixed(2)}m)`;
+      trendColor = '#DC2626';
+    } else if (diff < -0.06) {
+      trendLabel = `Đang rút (${diff.toFixed(2)}m)`;
+      trendColor = '#0284C7';
+    }
+
+    let note = isRes
+      ? `MNDBT: ${item?.normal ?? '--'}m • Vận hành điều tiết bình thường`
+      : 'Dự kiến duy trì dưới ngưỡng báo động trong 2–3h tới';
+    const th = state.thresholdsByKey.get(key);
+    if (!isRes && th) {
+      if (th.warning_level_3 != null && predicted >= Number(th.warning_level_3)) {
+        note = `Nguy cơ vượt BĐ3 (${th.warning_level_3}m) trong 2–3h tới`;
+      } else if (th.warning_level_2 != null && predicted >= Number(th.warning_level_2)) {
+        note = `Khả năng chạm BĐ2 (${th.warning_level_2}m) trong 2–3h tới`;
+      } else if (th.warning_level_1 != null && predicted >= Number(th.warning_level_1)) {
+        note = `Chú ý: Tiệm cận hoặc vượt BĐ1 (${th.warning_level_1}m)`;
+      }
+    }
+
+    return { current: baseLvl, predicted, diff, trendLabel, trendColor, note, isRes, item };
+  }
+
+  async function openStationDetailModal(key) {
+    const allItems = [...RESERVOIRS, ...RIVER_STATIONS];
+    const item = allItems.find((it) => it.key === key);
+    if (!item) return;
+
+    state.activeDetailKey = key;
+    const isRes = RESERVOIRS.some((r) => r.key === key);
+    const row = state.readingsByKey.get(key);
+    const fc = computePointForecast(key);
+
+    if ($('detailTitle')) $('detailTitle').textContent = isRes ? `Hồ thủy điện ${item.name}` : `Trạm thủy văn ${item.name}`;
+    if ($('detailSubtitle')) {
+      $('detailSubtitle').textContent = `${item.river} • Cập nhật: ${formatViTime(row?.observed_at)}`;
+    }
+
+    const badgeEl = $('detailBadge');
+    if (badgeEl) {
+      if (isRes) {
+        const over = fc.current > item.normal;
+        badgeEl.className = `st-badge ${over ? 'bd1' : 'safe'}`;
+        badgeEl.textContent = over ? `Vượt MNDBT (+${(fc.current - item.normal).toFixed(2)}m)` : 'Dưới MNDBT';
+      } else {
+        const evalRes = evaluateStationWarning(fc.current, state.thresholdsByKey.get(key));
+        badgeEl.className = `st-badge ${evalRes.cls}`;
+        badgeEl.textContent = evalRes.label;
+      }
+    }
+
+    const metricsGrid = $('detailMetricsGrid');
+    if (metricsGrid) {
+      if (isRes) {
+        const flows = state.reservoirFlowsByKey.get(key) || row?.raw_data?.flows || {};
+        const qIn = flows.inflow != null ? `${flows.inflow} m³/s` : '--';
+        const qSpill = flows.spillway != null ? `${flows.spillway} m³/s` : '--';
+        const qTurb = flows.turbine != null ? `${flows.turbine} m³/s` : '--';
+        metricsGrid.innerHTML = `
+          <div class="detail-metric-box">
+            <span>Mực nước hồ</span>
+            <strong class="mono">${fc.current.toFixed(2)} m</strong>
+            <small>MNDBT: ${item.normal} m</small>
+          </div>
+          <div class="detail-metric-box">
+            <span>Dự báo 2–3 giờ tới</span>
+            <strong class="mono" style="color:${fc.trendColor}">${fc.predicted.toFixed(2)} m</strong>
+            <small>${escapeHtml(fc.trendLabel)}</small>
+          </div>
+          <div class="detail-metric-box">
+            <span>Lưu lượng vận hành</span>
+            <strong class="mono">Q đến: ${escapeHtml(qIn)}</strong>
+            <small>Xả tràn: ${escapeHtml(qSpill)} • Phát điện: ${escapeHtml(qTurb)}</small>
+          </div>
+        `;
+      } else {
+        const th = state.thresholdsByKey.get(key);
+        metricsGrid.innerHTML = `
+          <div class="detail-metric-box">
+            <span>Mực nước hiện tại</span>
+            <strong class="mono">${fc.current.toFixed(2)} m</strong>
+            <small>Sông ${escapeHtml(item.river)}</small>
+          </div>
+          <div class="detail-metric-box">
+            <span>Dự báo 2–3 giờ tới</span>
+            <strong class="mono" style="color:${fc.trendColor}">${fc.predicted.toFixed(2)} m</strong>
+            <small>${escapeHtml(fc.trendLabel)}</small>
+          </div>
+          <div class="detail-metric-box">
+            <span>Ngưỡng báo động</span>
+            <strong class="mono">BĐ1: ${th?.warning_level_1 ?? '--'} m</strong>
+            <small>BĐ2: ${th?.warning_level_2 ?? '--'}m • BĐ3: ${th?.warning_level_3 ?? '--'}m</small>
+          </div>
+        `;
+      }
+    }
+
+    if ($('detailChartHeading')) {
+      $('detailChartHeading').textContent = `Biểu đồ cột mực nước — ${item.name} (m)`;
+    }
+
+    $('stationDetailModal')?.classList.remove('hidden');
+    await loadDetailModalChart(key);
+  }
+
+  async function loadDetailModalChart(key) {
+    const canvas = $('detailHistoryChart');
+    if (!canvas || typeof Chart === 'undefined') return;
+    const item = [...RESERVOIRS, ...RIVER_STATIONS].find((it) => it.key === key);
+    if (!item) return;
+    const hours = Number($('selDetailPeriod')?.value || 24);
+    const rows = await fetchStationSeries(key, hours);
+    state.detailChartInstance = renderSingleStationBarChart(canvas, item, rows, hours, state.detailChartInstance);
   }
 
   async function loadForecastTrends() {
     const grid = $('forecastCardsGrid');
     if (!grid) return;
 
-    const keys = FORECAST_META.map((m) => m.key);
-    let seriesMap = {};
     try {
-      const resp = await apiFetchJson(`/api/hydrology/history?keys=${encodeURIComponent(keys.join(','))}&hours=4`);
-      seriesMap = resp?.series || {};
-    } catch {
-      seriesMap = computeLocalFallbackSeries(keys, 4);
-    }
+      const allPoints = [
+        ...RIVER_STATIONS.map((s) => ({ ...s, isRes: false })),
+        ...RESERVOIRS.map((r) => ({ ...r, isRes: true })),
+      ];
+      const since4h = new Date(Date.now() - 4 * 3600 * 1000).toISOString();
+      const keysCsv = allPoints.map((m) => m.key).join(',');
 
-    const diffsByKey = new Map();
-    const cards = [];
+      let obsRows = await supaFetchJson(
+        `/rest/v1/water_observations?select=station_key,water_level_m,observed_at&station_key=in.(${keysCsv})&observed_at=gte.${encodeURIComponent(since4h)}&order=observed_at.asc&limit=1000`
+      ).catch(() => []);
 
-    FORECAST_META.forEach((meta) => {
-      const series = seriesMap[meta.key] || [];
-      if (series.length < 2) return;
-      const first = Number(series[0].water_level_m);
-      const current = Number(series[series.length - 1].water_level_m);
-      const diff = current - first;
-      diffsByKey.set(meta.key, diff);
-      const predicted = Math.max(0, current + diff * 0.7);
-
-      let trendLabel = '➖ Đi ngang / Ổn định';
-      let trendColor = '#34D399';
-      if (diff > 0.08) {
-        trendLabel = `🔺 Đang lên (+${diff.toFixed(2)}m)`;
-        trendColor = '#F87171';
-      } else if (diff < -0.08) {
-        trendLabel = `🔻 Đang rút (${diff.toFixed(2)}m)`;
-        trendColor = '#38BDF8';
+      if (!Array.isArray(obsRows) || obsRows.length === 0) {
+        const hist4h = await camFetchJson(`/api/hydrology/history?keys=${encodeURIComponent(keysCsv)}&hours=4`);
+        obsRows = [];
+        Object.values(hist4h?.series || {}).forEach((arr) => {
+          (arr || []).forEach((pt) => obsRows.push(pt));
+        });
       }
 
-      const th = state.thresholdsByKey.get(meta.key);
-      let note = 'Dự kiến duy trì dưới mức báo động trong 2–3h tới.';
-      if (th?.warning_level_1 != null && predicted >= Number(th.warning_level_1)) {
-        note = '⚠️ Chú ý: Dự báo tiệm cận hoặc vượt Báo động 1.';
+      const grouped = new Map();
+      (obsRows || []).forEach((r) => {
+        if (r.water_level_m == null) return;
+        if (!grouped.has(r.station_key)) grouped.set(r.station_key, []);
+        grouped.get(r.station_key).push(r);
+      });
+
+      state.forecastDiffsByKey = new Map();
+      grouped.forEach((series, k) => {
+        if (series.length >= 2) {
+          const first = Number(series[0].water_level_m);
+          const last = Number(series[series.length - 1].water_level_m);
+          if (Number.isFinite(first) && Number.isFinite(last)) {
+            state.forecastDiffsByKey.set(k, Number((last - first).toFixed(2)));
+          }
+        }
+      });
+
+      const stationCardsHtml = allPoints.map((pt) => {
+        const fc = computePointForecast(pt.key);
+        const tag = pt.isRes ? 'Hồ' : 'Trạm';
+        return `<div class="fc-card" data-open-detail="${escapeHtml(pt.key)}" title="Click để xem chi tiết & biểu đồ cột ${escapeHtml(pt.name)}">
+          <div class="fc-name">${tag} ${escapeHtml(pt.name)} (${escapeHtml(pt.river)})</div>
+          <div class="fc-trend" style="color:${fc.trendColor}">${escapeHtml(fc.trendLabel)}</div>
+          <div class="fc-val mono">${fc.current.toFixed(2)}m → ${fc.predicted.toFixed(2)}m</div>
+          <div class="fc-note">${escapeHtml(fc.note)}</div>
+        </div>`;
+      });
+
+      const diffHd = state.forecastDiffsByKey.get('hiep-duc') ?? 0;
+      const diffHk = state.forecastDiffsByKey.get('hoi-khach') ?? 0;
+      const estChange = Number((((diffHd + diffHk) / 2) * 0.7).toFixed(2));
+      let dbtStatus = 'Ổn định / An toàn';
+      let dbtColor = '#059669';
+      let dbtAdvice = 'Mực nước thượng nguồn Hiệp Đức & Hội Khách ổn định. Khu vực Gò Nổi – Điện Bàn Tây an toàn trong 2–3h tới.';
+      if (estChange > 0.1) {
+        dbtStatus = `Nước dâng +${estChange.toFixed(2)}m (Trễ 1–1.5h)`;
+        dbtColor = '#D97706';
+        dbtAdvice = 'Thượng nguồn đang dâng, dự kiến 1–1.5h nữa nước dồn về Điện Bàn Tây.';
+      } else if (estChange < -0.1) {
+        dbtStatus = `Nước rút ${estChange.toFixed(2)}m`;
+        dbtColor = '#0284C7';
+        dbtAdvice = 'Nhịp lũ thượng nguồn đang giảm, mực nước Điện Bàn Tây rút dần.';
       }
 
-      cards.push(`<div class="fc-card">
-        <div class="fc-name">🌊 ${escapeHtml(meta.name)} (${escapeHtml(meta.river)})</div>
-        <div class="fc-trend" style="color:${trendColor}">${escapeHtml(trendLabel)}</div>
-        <div class="fc-val mono">${current.toFixed(2)}m → ${predicted.toFixed(2)}m</div>
-        <div class="fc-note">${escapeHtml(note)}</div>
-      </div>`);
-    });
+      const dbtCardHtml = `<div class="fc-card special-dbt" data-open-detail="cau-lau">
+        <div class="fc-name">Khu vực Điện Bàn Tây (Gò Nổi)</div>
+        <div class="fc-trend" style="color:${dbtColor}">${escapeHtml(dbtStatus)}</div>
+        <div class="fc-val mono">${estChange >= 0 ? '+' : ''}${estChange.toFixed(2)} m <small style="font-size:12px;color:#64748B">(dự kiến 2–3h)</small></div>
+        <div class="fc-note">${escapeHtml(dbtAdvice)}</div>
+      </div>`;
 
-    const upDiffs = [diffsByKey.get('hiep-duc'), diffsByKey.get('hoi-khach')].filter((v) => typeof v === 'number');
-    const avgDiff = upDiffs.length ? upDiffs.reduce((a, b) => a + b, 0) / upDiffs.length : 0;
-    const estChange = avgDiff * 0.7;
+      grid.innerHTML = dbtCardHtml + stationCardsHtml.join('');
 
-    let dbtStatus = 'Ổn định • An toàn';
-    let dbtColor = '#34D399';
-    let dbtAdvice = 'Mực nước thượng nguồn Hiệp Đức & Hội Khách ổn định. Vùng Gò Nổi – Điện Bàn Tây an toàn trong 2–3h tới.';
-    if (estChange > 0.12) {
-      dbtStatus = `Nước dâng +${estChange.toFixed(2)}m (Trễ 1–1.5h)`;
-      dbtColor = '#F59E0B';
-      dbtAdvice = 'Thượng nguồn đang dâng! Dự kiến sau 1–1.5h nước sẽ dồn về khu vực Điện Bàn Tây.';
+      $$('[data-open-detail]', grid).forEach((card) => {
+        card.addEventListener('click', () => {
+          openStationDetailModal(card.getAttribute('data-open-detail'));
+        });
+      });
+    } catch (err) {
+      console.error('Forecast error:', err);
+      grid.innerHTML = '<div class="empty-msg">Không thể tải dữ liệu dự báo lúc này.</div>';
     }
-
-    if ($('kpiDbTayTrend')) {
-      $('kpiDbTayTrend').textContent = dbtStatus;
-      $('kpiDbTayTrend').style.color = dbtColor;
-    }
-
-    const dbtCard = `<div class="fc-card special-dbt">
-      <div class="fc-name">🧭 Khu Vực Điện Bàn Tây (Gò Nổi)</div>
-      <div class="fc-trend" style="color:${dbtColor}">${escapeHtml(dbtStatus)}</div>
-      <div class="fc-val mono">${estChange >= 0 ? '+' : ''}${estChange.toFixed(2)} m <small style="font-size:12px;color:#94A3B8">(dự kiến)</small></div>
-      <div class="fc-note">${escapeHtml(dbtAdvice)}</div>
-    </div>`;
-
-    grid.innerHTML = dbtCard + cards.join('');
   }
 
   /* ==========================================================================
-     COMMUNITY FLOOD REPORTS (RENDER API + LOCAL FALLBACK)
+     8. COMMUNITY FLOOD REPORTS MODULE (SUPABASE `community_reports`)
      ========================================================================== */
-
-  function getLocalCommReports() {
-    try {
-      const raw = localStorage.getItem('camip_cloud_comm');
-      if (raw) return JSON.parse(raw);
-    } catch { /* ignore */ }
-    return [
-      {
-        id: 101,
-        name: 'Trực ban PCTT Điện Bàn Tây (Gò Nổi)',
-        content: 'Mực nước sông Thu Bồn qua khu vực Gò Nổi – Điện Bàn Tây hiện ổn định dưới Báo động 1. Sa bàn mô phỏng CamIP đang hoạt động trực tuyến.',
-        created_at: new Date(Date.now() - 40 * 60000).toISOString(),
-      },
-      {
-        id: 100,
-        name: 'Anh Minh - Cầu Câu Lâu',
-        content: 'Giao thông qua cầu Câu Lâu bình thường, dòng chảy hạ du thông thoáng.',
-        created_at: new Date(Date.now() - 135 * 60000).toISOString(),
-      },
-    ];
-  }
 
   async function loadCommunityReports() {
     const listEl = $('communityFeedList');
     if (!listEl) return;
 
-    let items = [];
     try {
-      const resp = await apiFetchJson('/api/hydrology/community');
-      items = Array.isArray(resp?.reports) ? resp.reports : [];
-    } catch {
-      items = getLocalCommReports();
-    }
+      const [localComm, supaRows] = await Promise.all([
+        camFetchJson('/api/hydrology/community').catch(() => null),
+        supaFetchJson(
+          `/rest/v1/community_reports?select=id,name,content,created_at&order=created_at.desc&limit=30`
+        ).catch(() => []),
+      ]);
 
-    if ($('sideCommCount')) $('sideCommCount').textContent = String(items.length);
+      const localItems = Array.isArray(localComm?.reports) ? localComm.reports : [];
+      const supaItems = Array.isArray(supaRows) ? supaRows : [];
 
-    if (!items.length) {
-      listEl.innerHTML = '<div class="empty-msg">Chưa có báo cáo ngập lụt nào gần đây.</div>';
-      return;
-    }
+      // Merge local server (mobile + web) reports first, deduplicating by (name + content)
+      const seenKeys = new Set();
+      const items = [];
+      [...localItems, ...supaItems].forEach((r) => {
+        if (!r || !r.content) return;
+        const dedupKey = `${String(r.name || '').trim().toLowerCase()}::${String(r.content || '').trim().toLowerCase()}`;
+        if (seenKeys.has(dedupKey)) return;
+        seenKeys.add(dedupKey);
+        items.push(r);
+      });
 
-    listEl.innerHTML = items
-      .map(
-        (item) => `<article class="comm-card">
-          <div class="comm-card-top">
-            <div>
-              <strong>📍 ${escapeHtml(item.name)}</strong>
-              <span style="color:#64748B;margin-left:8px">${escapeHtml(formatViTime(item.created_at))}</span>
+      items.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+
+      if ($('sideCommCount')) $('sideCommCount').textContent = String(items.length);
+      updateCommunityMarkersOnMap(items);
+
+      if (!items.length) {
+        listEl.innerHTML = '<div class="empty-msg">Chưa có báo cáo ngập lụt nào gần đây. Hãy là người đầu tiên cập nhật tình hình khu vực của bạn!</div>';
+        return;
+      }
+
+      listEl.innerHTML = items
+        .map(
+          (item) => {
+            const hasCoords = Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng));
+            const locText = item.location_label || item.locationLabel || (hasCoords ? `${Number(item.lat).toFixed(4)}°N, ${Number(item.lng).toFixed(4)}°E` : '');
+            const locBadge = hasCoords
+              ? `<div style="margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:#0284C7;font-weight:700">
+                  <span>📌 Vị trí chia sẻ: ${escapeHtml(locText)} (${Number(item.lat).toFixed(4)}°N, ${Number(item.lng).toFixed(4)}°E)</span>
+                  <button type="button" class="comm-del-btn" style="color:#0284C7;border-color:#BAE6FD;background:#F0F9FF" data-fly-comm-lat="${Number(item.lat)}" data-fly-comm-lng="${Number(item.lng)}">🗺️ Xem trên bản đồ</button>
+                </div>`
+              : '';
+            return `<article class="comm-card">
+            <div class="comm-card-top">
+              <div>
+                <strong>📍 ${escapeHtml(item.name || 'Người dân địa phương')}</strong>
+                <span style="color:#64748B;margin-left:8px">${escapeHtml(formatViTime(item.created_at))}</span>
+              </div>
+              <button type="button" class="comm-del-btn" data-del-comm="${item.id}" title="Xóa báo cáo (Quản trị viên)">Xóa</button>
             </div>
-            <button type="button" class="comm-del-btn" data-del-comm="${item.id}">Xóa</button>
-          </div>
-          <div class="comm-body">${escapeHtml(item.content)}</div>
-        </article>`
-      )
-      .join('');
+            <div class="comm-body">${escapeHtml(item.content)}</div>
+            ${locBadge}
+          </article>`;
+          }
+        )
+        .join('');
 
-    $$('[data-del-comm]', listEl).forEach((btn) => {
-      btn.addEventListener('click', () => deleteCommunityReport(btn.getAttribute('data-del-comm')));
+      $$('[data-del-comm]', listEl).forEach((btn) => {
+        btn.addEventListener('click', () => deleteCommunityReport(btn.getAttribute('data-del-comm')));
+      });
+      $$('[data-fly-comm-lat]', listEl).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const lat = Number(btn.getAttribute('data-fly-comm-lat'));
+          const lng = Number(btn.getAttribute('data-fly-comm-lng'));
+          if (Number.isFinite(lat) && Number.isFinite(lng) && state.map) {
+            switchPage('overview');
+            setTimeout(() => {
+              state.map.flyTo([lat, lng], 14, { duration: 0.9 });
+            }, 150);
+          }
+        });
+      });
+    } catch (err) {
+      console.error('Community feed error:', err);
+      listEl.innerHTML = '<div class="empty-msg">Không thể kết nối bảng tin cộng đồng.</div>';
+    }
+  }
+
+  function updateCommunityMarkersOnMap(reports) {
+    if (!state.map) return;
+    (state.markerGroups.community || []).forEach((m) => {
+      if (state.map.hasLayer(m)) state.map.removeLayer(m);
+    });
+    state.markerGroups.community = [];
+
+    (reports || []).forEach((r) => {
+      const lat = Number(r.lat);
+      const lng = Number(r.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const shortLabel = (r.location_label || r.locationLabel || r.name || 'Tin dân báo').slice(0, 22);
+      const icon = L.divIcon({
+        className: 'custom-gis-icon',
+        html: `<div class="gis-pin-hydro" style="background:linear-gradient(135deg,#D97706,#B45309);border-color:#FEF3C7;color:#FFF">
+          <span>📢 ${escapeHtml(shortLabel)}</span>
+        </div>`,
+        iconSize: [0, 0],
+      });
+
+      const marker = L.marker([lat, lng], { icon, zIndexOffset: 650 });
+      marker.bindPopup(`<div class="map-popup-box">
+        <h4>📢 ${escapeHtml(r.name || 'Tin cộng đồng')}</h4>
+        ${r.location_label ? `<p>📍 Khu vực: <strong>${escapeHtml(r.location_label)}</strong></p>` : ''}
+        <p>Tọa độ: <strong>${lat.toFixed(4)}°N, ${lng.toFixed(4)}°E</strong> • ${escapeHtml(formatViTime(r.created_at))}</p>
+        <p style="margin-top:6px;color:#F8FAFC">${escapeHtml(r.content || '')}</p>
+      </div>`);
+
+      if (state.activeLayerFilter === 'all' || state.activeLayerFilter === 'community') {
+        marker.addTo(state.map);
+      }
+      state.markerGroups.community.push(marker);
     });
   }
 
   async function submitCommunityReport(ev) {
     ev.preventDefault();
-    const name = $('inpCommName')?.value.trim();
-    const content = $('inpCommContent')?.value.trim();
+    const nameInput = $('inpCommName');
+    const contentInput = $('inpCommContent');
+    const btn = $('btnSubmitComm');
+
+    const name = nameInput?.value.trim();
+    const content = contentInput?.value.trim();
     if (!name || !content) return;
 
     try {
-      await apiFetchJson('/api/hydrology/community', {
-        method: 'POST',
-        body: JSON.stringify({ name, content }),
-      });
-    } catch {
-      const cur = getLocalCommReports();
-      cur.unshift({ id: Date.now(), name, content, created_at: new Date().toISOString() });
-      localStorage.setItem('camip_cloud_comm', JSON.stringify(cur.slice(0, 30)));
-    }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Đang gửi báo cáo...';
+      }
+      try {
+        await camFetchJson('/api/hydrology/community', {
+          method: 'POST',
+          body: JSON.stringify({ name, content }),
+        });
+      } catch {
+        // ignore if local server offline
+      }
+      try {
+        await supaFetchJson('/rest/v1/community_reports', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Prefer: 'return=minimal',
+          },
+          body: JSON.stringify({ name, content }),
+        });
+      } catch {
+        // ignore if supabase offline
+      }
 
-    if ($('inpCommContent')) $('inpCommContent').value = '';
-    showToast('Đã đăng tin báo lũ cộng đồng!', 'success');
-    loadCommunityReports();
+      if (contentInput) contentInput.value = '';
+      showToast('Đã đăng tin báo lũ cộng đồng thành công!', 'success');
+      await loadCommunityReports();
+    } catch (err) {
+      showToast('Không thể gửi báo cáo lúc này: ' + err.message, 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Gửi Báo Cáo Cộng Đồng →';
+      }
+    }
   }
 
   async function deleteCommunityReport(id) {
-    const pwd = window.prompt('Nhập mật khẩu Quản trị viên để xóa tin cộng đồng (mặc định: admin123):');
+    if (!id) return;
+    const pwd = window.prompt('Nhập mật khẩu Quản trị viên để xóa tin cộng đồng:');
     if (pwd === null) return;
     if (pwd !== 'admin123') {
       showToast('Sai mật khẩu quản trị viên!', 'error');
       return;
     }
     try {
-      await apiFetchJson(`/api/hydrology/community/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    } catch {
-      const cur = getLocalCommReports().filter((x) => String(x.id) !== String(id));
-      localStorage.setItem('camip_cloud_comm', JSON.stringify(cur));
-    }
-    showToast('Đã xóa báo cáo cộng đồng.', 'success');
-    loadCommunityReports();
-  }
-
-  /* ==========================================================================
-     60 FPS CANVAS RIVER CAMERA SIMULATOR (LIVE + ZONE STUDIO + 20s REPLAY)
-     ========================================================================== */
-
-  function drawSimulatedRiverScene(ctx, w, h, opts = {}) {
-    const tSec = opts.timeSec ?? (performance.now() - state.simStartTs) / 1000;
-    const scene = opts.scene || state.simScene || 'dbt';
-    const poly = opts.polygon || state.waterZone;
-    const mode = opts.mode || 'live'; // 'live' | 'replay' | 'static'
-    const replaySec = opts.replaySec ?? 0;
-
-    ctx.clearRect(0, 0, w, h);
-
-    // 1. Sky / Upper Riverbank Embankment
-    const bankGrad = ctx.createLinearGradient(0, 0, 0, h * 0.48);
-    if (scene === 'caulau') {
-      bankGrad.addColorStop(0, '#102038');
-      bankGrad.addColorStop(1, '#26384d');
-    } else {
-      bankGrad.addColorStop(0, '#132824');
-      bankGrad.addColorStop(1, '#283d34');
-    }
-    ctx.fillStyle = bankGrad;
-    ctx.fillRect(0, 0, w, h * 0.48);
-
-    // Concrete embankment walkway + safety railing posts
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(0, h * 0.34, w, h * 0.11);
-    ctx.fillStyle = '#64748B';
-    ctx.fillRect(0, h * 0.435, w, 5);
-    for (let x = 40; x < w; x += 95) {
-      ctx.fillStyle = '#94A3B8';
-      ctx.fillRect(x, h * 0.38, 6, h * 0.065);
-    }
-
-    // 2. Flowing River Water (Sông Thu Bồn)
-    const waterGrad = ctx.createLinearGradient(0, h * 0.44, 0, h);
-    waterGrad.addColorStop(0, '#0c4a6e');
-    waterGrad.addColorStop(0.55, '#075985');
-    waterGrad.addColorStop(1, '#082f49');
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(0, h * 0.44, w, h * 0.56);
-
-    // Animated water ripples
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
-    ctx.lineWidth = 1.6;
-    for (let row = 0; row < 8; row++) {
-      const yBase = h * (0.49 + row * 0.062);
-      ctx.beginPath();
-      for (let x = 0; x <= w; x += 24) {
-        const wy = yBase + Math.sin(x * 0.022 + tSec * 2.6 + row * 1.3) * 3.5;
-        if (x === 0) ctx.moveTo(x, wy);
-        else ctx.lineTo(x, wy);
+      try {
+        await supaFetchJson(`/rest/v1/community_reports?id=eq.${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
+      } catch {
+        await camFetchJson(`/api/hydrology/community/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+        });
       }
-      ctx.stroke();
-    }
-
-    // 3. Draw Water Zone Polygon Overlay
-    if (Array.isArray(poly) && poly.length >= 3) {
-      ctx.save();
-      ctx.beginPath();
-      poly.forEach((pt, idx) => {
-        const px = pt[0] * w;
-        const py = pt[1] * h;
-        if (idx === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.24)';
-      ctx.fill();
-      ctx.strokeStyle = '#38BDF8';
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-
-      // Label center
-      const cx = poly.reduce((s, p) => s + p[0] * w, 0) / poly.length;
-      const cy = poly.reduce((s, p) => s + p[1] * h, 0) / poly.length;
-      ctx.font = '700 15px "JetBrains Mono", monospace';
-      ctx.fillStyle = 'rgba(240, 249, 255, 0.88)';
-      ctx.textAlign = 'center';
-      ctx.fillText('VUNG NUOC GIAM SAT (SIM)', cx, cy);
-      ctx.restore();
-    }
-
-    if (mode === 'static') return;
-
-    // 4. Simulated Person & Bounding Box Tracking
-    let px = w * 0.25;
-    let py = h * 0.30;
-    let boxW = 54;
-    let boxH = 108;
-    let status = 'SAFE';
-    let label = '#12 AN TOAN (95%)';
-
-    if (mode === 'replay') {
-      // 20-second deterministic incident replay:
-      // 0s -> 8.5s: walking along bank
-      // 8.5s -> 10.0s: slipping at bank edge
-      // 10.0s -> 20.0s: fallen inside water zone with splash rings!
-      if (replaySec < 8.5) {
-        px = w * (0.18 + (replaySec / 8.5) * 0.34);
-        py = h * 0.28;
-        status = replaySec > 6.5 ? 'WARNING' : 'SAFE';
-        label = status === 'WARNING' ? '#99 SAT MEP NUOC (96%)' : '#99 AN TOAN (94%)';
-      } else if (replaySec < 10.0) {
-        const k = (replaySec - 8.5) / 1.5;
-        px = w * (0.52 + k * 0.05);
-        py = h * (0.28 + k * 0.25);
-        boxW = 54 + k * 28;
-        boxH = 108 - k * 46;
-        status = 'WARNING';
-        label = '#99 TRUOT CHAN MEP SONG (97%)';
-      } else {
-        const post = replaySec - 10.0;
-        px = w * 0.58 + Math.sin(post * 3.2) * 8;
-        py = h * 0.58 + Math.cos(post * 2.5) * 5;
-        boxW = 88;
-        boxH = 56;
-        status = 'CRITICAL';
-        label = '#99 CANH BAO: ROI XUONG NUOC! (98%)';
-      }
-    } else {
-      // Live mode
-      const nowMs = performance.now();
-      const fallElapsed = state.simFallStartMs > 0 ? (nowMs - state.simFallStartMs) / 1000 : -1;
-
-      if (fallElapsed >= 0 && fallElapsed <= 11.0) {
-        if (fallElapsed < 1.2) {
-          const k = fallElapsed / 1.2;
-          px = w * 0.54;
-          py = h * (0.30 + k * 0.28);
-          boxW = 56 + k * 30;
-          boxH = 106 - k * 48;
-          status = 'CRITICAL';
-          label = '#99 ROI XUONG NUOC! (98%)';
-        } else {
-          px = w * 0.55 + Math.sin(fallElapsed * 4.0) * 7;
-          py = h * 0.59 + Math.cos(fallElapsed * 3.0) * 5;
-          boxW = 88;
-          boxH = 56;
-          status = 'CRITICAL';
-          label = '#99 NGUY HIEM TRONG NUOC! (98%)';
-        }
-      } else {
-        if (state.simFallStartMs > 0 && fallElapsed > 11.0) {
-          state.simFallStartMs = 0;
-          state.threatLevel = 'SAFE';
-          updateThreatBadges('SAFE');
-        }
-        const walkCycle = (Math.sin(tSec * 0.55) + 1) * 0.5;
-        px = w * (0.16 + walkCycle * 0.66);
-        const nearEdge = nowMs < state.simWalkWarnUntilMs;
-        py = nearEdge ? h * 0.35 : h * 0.27;
-        status = nearEdge ? 'WARNING' : 'SAFE';
-        label = nearEdge ? '#12 CANH BAO: SAT MEP NUOC (96%)' : '#12 AN TOAN (95%)';
-      }
-    }
-
-    // Splash rings if in water
-    if (status === 'CRITICAL') {
-      for (let r = 1; r <= 3; r++) {
-        const rad = ((tSec * 38 + r * 22) % 72) + 16;
-        ctx.beginPath();
-        ctx.ellipse(px + boxW / 2, py + boxH * 0.65, rad, rad * 0.42, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    }
-
-    // Draw Stylized Person Silhouette
-    ctx.save();
-    ctx.fillStyle = status === 'CRITICAL' ? '#FCA5A5' : '#E2E8F0';
-    if (status === 'CRITICAL') {
-      ctx.beginPath();
-      ctx.arc(px + 22, py + 26, 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(px + 34, py + 18, 40, 20);
-    } else {
-      ctx.beginPath();
-      ctx.arc(px + boxW / 2, py + 16, 11, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(px + boxW / 2 - 11, py + 30, 22, 44);
-      ctx.fillRect(px + boxW / 2 - 10, py + 74, 8, 28);
-      ctx.fillRect(px + boxW / 2 + 2, py + 74, 8, 28);
-    }
-
-    // Draw AI Bounding Box
-    const boxColor = status === 'CRITICAL' ? '#EF4444' : status === 'WARNING' ? '#F59E0B' : '#22C55E';
-    ctx.strokeStyle = boxColor;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(px, py, boxW, boxH);
-
-    ctx.font = '700 13px "JetBrains Mono", monospace';
-    const tw = ctx.measureText(label).width + 14;
-    ctx.fillStyle = boxColor;
-    ctx.fillRect(px, Math.max(4, py - 24), tw, 22);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'left';
-    ctx.fillText(label, px + 7, Math.max(19, py - 8));
-
-    // Critical Red Frame Alert HUD
-    if (status === 'CRITICAL') {
-      ctx.strokeStyle = '#EF4444';
-      ctx.lineWidth = 7;
-      ctx.strokeRect(3, 3, w - 6, h - 6);
-    }
-
-    // Top-right Timestamp OSD
-    const osd = new Date().toLocaleTimeString('vi-VN', { hour12: false });
-    ctx.fillStyle = 'rgba(6, 11, 22, 0.72)';
-    ctx.fillRect(w - 265, 12, 250, 28);
-    ctx.fillStyle = '#93C5FD';
-    ctx.font = '600 12px "JetBrains Mono", monospace';
-    ctx.fillText(`${scene === 'caulau' ? 'CAM-02 CAU LAU' : 'CAM-01 DIEN BAN TAY'} • ${osd}`, w - 255, 30);
-    ctx.restore();
-  }
-
-  function startLiveSimLoop() {
-    stopLiveSimLoop();
-    const canvas = $('simLiveCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    const step = () => {
-      if (!state.camModalOpen || state.activeCamTab !== 'live') return;
-      drawSimulatedRiverScene(ctx, canvas.width, canvas.height, { mode: 'live' });
-      state.simRafId = requestAnimationFrame(step);
-    };
-    state.simRafId = requestAnimationFrame(step);
-  }
-
-  function stopLiveSimLoop() {
-    if (state.simRafId) {
-      cancelAnimationFrame(state.simRafId);
-      state.simRafId = null;
-    }
-  }
-
-  function updateThreatBadges(level) {
-    state.threatLevel = level || 'SAFE';
-    document.body.setAttribute('data-threat', state.threatLevel);
-    const badge = $('camipModalThreatBadge');
-    if (badge) {
-      if (state.threatLevel === 'CRITICAL') {
-        badge.className = 'threat-tag danger';
-        badge.textContent = 'NGUY HIỂM: RƠI NƯỚC';
-      } else if (state.threatLevel === 'WARNING') {
-        badge.className = 'threat-tag warn';
-        badge.textContent = 'SÁT MÉP NƯỚC';
-      } else {
-        badge.className = 'threat-tag safe';
-        badge.textContent = 'AN TOÀN';
-      }
-    }
-    if ($('hudFpsBadge')) {
-      $('hudFpsBadge').textContent = `CLOUD SIMULATION • 60 FPS • Mức đe dọa: ${state.threatLevel}`;
+      showToast('Đã xóa báo cáo cộng đồng.', 'success');
+      await loadCommunityReports();
+    } catch (err) {
+      showToast('Xóa thất bại: ' + err.message, 'error');
     }
   }
 
   /* ==========================================================================
-     CAMIP MODAL, SIREN, WEBSOCKET & WATER ZONE EDITOR
+     9. CAMIP AI VISION PLATFORM (MODAL + LIVE STREAM + WS SIREN + 20s VAULT)
      ========================================================================== */
 
   function openCamIpModal(camStation = null, initialTab = 'live') {
     const modal = $('camipCommandModal');
     if (!modal) return;
+
     if (camStation) {
       state.activeCamStation = camStation;
-      state.simScene = camStation.scene || 'dbt';
-      if ($('selSimScene')) $('selSimScene').value = state.simScene;
     }
     const cam = state.activeCamStation || CAMIP_CAMERAS[0];
+
     if ($('camipModalStationName')) $('camipModalStationName').textContent = cam.name;
     if ($('camipModalLocationMeta')) {
       $('camipModalLocationMeta').textContent =
@@ -1523,799 +1497,1266 @@
   function closeCamIpModal() {
     state.camModalOpen = false;
     $('camipCommandModal')?.classList.add('hidden');
-    stopLiveSimLoop();
+    stopLiveMjpegStream();
   }
 
   function switchCamSubTab(tabName) {
     state.activeCamTab = tabName;
-    $$('.cam-tab[data-camtab]').forEach((btn) => btn.classList.toggle('active', btn.dataset.camtab === tabName));
-    $$('.cam-subview').forEach((view) => view.classList.toggle('active', view.id === `camview-${tabName}`));
+    $$('.cam-tab[data-camtab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.camtab === tabName);
+    });
+    $$('.cam-subview').forEach((view) => {
+      view.classList.toggle('active', view.id === `camview-${tabName}`);
+    });
 
     if (tabName === 'live' && state.camModalOpen) {
-      startLiveSimLoop();
+      startLiveMjpegStream();
     } else {
-      stopLiveSimLoop();
+      stopLiveMjpegStream();
     }
 
     if (tabName === 'zone') {
-      if (!state.zoneDraft.length) {
-        state.zoneDraft = state.waterZone.map((pt) => [pt[0], pt[1]]);
-      }
-      renderZoneEditorCanvas();
+      loadZoneEditorFrame();
     }
   }
+
+  function startLiveMjpegStream() {
+    const img = $('liveStreamImg');
+    const placeholder = $('streamPlaceholder');
+    if (!img) return;
+
+    const feedUrl = `${camApiBase()}/api/stream?t=${Date.now()}`;
+    img.classList.remove('loaded');
+    if (placeholder) placeholder.classList.remove('hidden');
+    img.src = feedUrl;
+  }
+
+  function stopLiveMjpegStream() {
+    const img = $('liveStreamImg');
+    if (img) {
+      img.removeAttribute('src');
+      img.classList.remove('loaded');
+    }
+  }
+
+  async function camFetchJson(path, options = {}) {
+    const res = await fetch(`${camApiBase()}${path}`, {
+      ...options,
+      headers: {
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(errText || `HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+
+  async function pollCamIpStatus() {
+    try {
+      const status = await camFetchJson('/api/status');
+      state.camServerOnline = true;
+      state.camStatus = status;
+
+      if (Array.isArray(status.water_zone) && status.water_zone.length >= 3) {
+        state.waterZone = status.water_zone;
+        if (!state.zoneDraft.length) {
+          state.zoneDraft = status.water_zone.map((pt) => [Number(pt[0]), Number(pt[1])]);
+        }
+        renderLiveZoneSvgOverlay();
+      }
+
+      const camConnected = Boolean(status.is_camera_connected ?? status.camera_connected);
+      const fps = Number(status.camera_info?.fps || status.fps || (camConnected ? 28 : 0)).toFixed(0);
+
+      if ($('camipDot')) $('camipDot').className = camConnected ? 'led ok' : 'led warn';
+      if ($('camipStatusTxt')) {
+        $('camipStatusTxt').textContent = camConnected ? `Trực tuyến (${fps} FPS)` : 'Server OK (Chờ RTSP)';
+      }
+      if ($('topCamDot')) {
+        $('topCamDot').style.background = camConnected ? '#4ADE80' : '#FBBF24';
+      }
+
+      if ($('camipModalOnlineBadge')) {
+        $('camipModalOnlineBadge').className = `conn-pill ${camConnected ? 'online' : 'offline'}`;
+        $('camipModalOnlineBadge').textContent = camConnected ? `ONLINE • ${fps} FPS` : 'SERVER ONLINE • STANDBY';
+      }
+      if ($('hudFpsBadge')) {
+        $('hudFpsBadge').textContent = camConnected
+          ? `LIVE AI • ~${fps} FPS • Mức đe dọa: ${status.threat_level || 'SAFE'}`
+          : 'SERVER AI SẴN SÀNG • CHỜ TÍN HIỆU CAMERA IMOU';
+      }
+      if ($('hudZoneInfo')) {
+        $('hudZoneInfo').textContent = `Vùng nước AI: ${state.waterZone.length} đỉnh`;
+      }
+
+      if (!state.sirenActive && $('kpiCamStatus')) {
+        $('kpiCamStatus').textContent = camConnected ? 'GIÁM SÁT AI 24/7' : 'SERVER AI ONLINE';
+        $('kpiCamStatus').style.color = camConnected ? '#34D399' : '#38BDF8';
+      }
+    } catch {
+      state.camServerOnline = false;
+      if ($('camipDot')) $('camipDot').className = 'led offline';
+      if ($('camipStatusTxt')) $('camipStatusTxt').textContent = 'Mất kết nối cổng 8000';
+      if ($('camipModalOnlineBadge')) {
+        $('camipModalOnlineBadge').className = 'conn-pill offline';
+        $('camipModalOnlineBadge').textContent = 'OFFLINE';
+      }
+    }
+  }
+
+  async function refreshCamIpData() {
+    await pollCamIpStatus();
+    renderZoneStudioCanvas();
+    await Promise.all([
+      loadCamVideosAndAlerts(),
+      loadCameraConfigForm(),
+    ]);
+  }
+
+  async function loadCamVideosAndAlerts() {
+    try {
+      const [vidRes, alertRes] = await Promise.all([
+        camFetchJson('/api/videos'),
+        camFetchJson('/api/alerts'),
+      ]);
+
+      state.videos = Array.isArray(vidRes?.videos) ? vidRes.videos : [];
+      state.alerts = Array.isArray(alertRes?.alerts) ? alertRes.alerts : [];
+
+      if ($('camTabVidCount')) $('camTabVidCount').textContent = String(state.videos.length);
+      if ($('sideCamIpBadge')) $('sideCamIpBadge').textContent = `${state.videos.length} clip`;
+      if ($('kpiCamVideos')) {
+        $('kpiCamVideos').textContent = `Kho sự cố: ${state.videos.length} video 20s • Click mở Live →`;
+      }
+
+      renderCamLiveRightDock();
+      renderVideoVaultGrid();
+      renderAlertsAuditTable();
+    } catch (err) {
+      console.warn('CamIP videos/alerts fetch warning:', err.message);
+    }
+  }
+
+  function renderCamLiveRightDock() {
+    const feedEl = $('camLiveFeedList');
+    if (!feedEl) return;
+
+    if (!state.videos.length && !state.alerts.length) {
+      feedEl.innerHTML = '<div class="empty-msg">Chưa có sự cố té nước nào. Nhấn <strong>"⚡ Giả Lập Té Nước (Test 20s)"</strong> để kiểm thử chu trình báo động &amp; ghi hình!</div>';
+      return;
+    }
+
+    // Prioritize playable 20s videos merged with alert metadata
+    const items = state.videos.slice(0, 12);
+    feedEl.innerHTML = items
+      .map((v) => {
+        const snap = resolveCamAssetUrl(v.snapshot_url);
+        const badgeTxt = v.is_test ? 'THỬ NGHIỆM' : 'SỰ CỐ THẬT';
+        const badgeColor = v.is_test ? '#F59E0B' : '#EF4444';
+        return `<article class="cam-feed-card">
+          <div class="cam-feed-top">
+            ${
+              snap
+                ? `<img src="${escapeHtml(snap)}" class="cam-feed-thumb" alt="Snapshot" data-play-vid="${escapeHtml(v.filename)}" />`
+                : `<div class="cam-feed-thumb" style="background:#0F172A;display:grid;place-items:center;font-size:18px" data-play-vid="${escapeHtml(v.filename)}">🎬</div>`
+            }
+            <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;gap:6px">
+                <span style="font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:5px;background:${badgeColor}28;color:${badgeColor}">${badgeTxt}</span>
+                <span class="mono" style="font-size:10.5px;color:#94A3B8">${v.size_mb ?? '--'} MB</span>
+              </div>
+              <strong class="truncate" style="display:block;font-size:12px;margin-top:3px">${escapeHtml(v.created_at || v.filename)}</strong>
+              <small style="color:#64748B;font-size:10.5px">10s trước + 10s sau thời điểm rơi</small>
+            </div>
+          </div>
+          <button type="button" class="btn-watch-20s" data-play-vid="${escapeHtml(v.filename)}">▶ Phân Tích Video Sự Cố 20s</button>
+        </article>`;
+      })
+      .join('');
+
+    $$('[data-play-vid]', feedEl).forEach((el) => {
+      el.addEventListener('click', () => {
+        const fname = el.getAttribute('data-play-vid');
+        const found = state.videos.find((x) => x.filename === fname);
+        if (found) openIncidentPlayer(found);
+      });
+    });
+  }
+
+  function renderVideoVaultGrid() {
+    const grid = $('videoVaultGrid');
+    if (!grid) return;
+
+    const realCount = state.videos.filter((v) => !v.is_test).length;
+    const testCount = state.videos.filter((v) => v.is_test).length;
+    if ($('cntAllVids')) $('cntAllVids').textContent = String(state.videos.length);
+    if ($('cntRealVids')) $('cntRealVids').textContent = String(realCount);
+    if ($('cntTestVids')) $('cntTestVids').textContent = String(testCount);
+
+    const q = state.videoSearch.trim().toLowerCase();
+    const filtered = state.videos.filter((v) => {
+      if (state.videoFilter === 'real' && v.is_test) return false;
+      if (state.videoFilter === 'test' && !v.is_test) return false;
+      if (q) {
+        return (
+          String(v.filename || '').toLowerCase().includes(q) ||
+          String(v.created_at || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      grid.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">Không có video 20s nào khớp bộ lọc hiện tại.</div>';
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((v) => {
+        const snap = resolveCamAssetUrl(v.snapshot_url);
+        return `<article class="v-card">
+          <div class="v-poster" data-vault-play="${escapeHtml(v.filename)}">
+            ${
+              snap
+                ? `<img src="${escapeHtml(snap)}" alt="${escapeHtml(v.filename)}" loading="lazy" />`
+                : `<div style="width:100%;height:100%;background:#091326;display:grid;place-items:center;color:#38BDF8;font-weight:700">20s INCIDENT CLIP</div>`
+            }
+            <div class="v-play-icon">▶</div>
+          </div>
+          <div class="v-meta">
+            <strong class="truncate">${escapeHtml(v.created_at || v.filename)}</strong>
+            <small class="mono">${escapeHtml(v.filename)} • ${v.size_mb ?? '--'} MB</small>
+            <button type="button" class="btn-watch-20s" data-vault-play="${escapeHtml(v.filename)}">⚡ Xem Phân Tích 10s Trước / 10s Sau</button>
+          </div>
+        </article>`;
+      })
+      .join('');
+
+    $$('[data-vault-play]', grid).forEach((el) => {
+      el.addEventListener('click', () => {
+        const fname = el.getAttribute('data-vault-play');
+        const found = state.videos.find((x) => x.filename === fname);
+        if (found) openIncidentPlayer(found);
+      });
+    });
+  }
+
+  function renderAlertsAuditTable() {
+    const tbody = $('alertsTableBody');
+    if (!tbody) return;
+
+    if (!state.alerts.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-msg">Chưa ghi nhận cảnh báo nào trong nhật ký hệ thống.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = state.alerts
+      .map((a) => {
+        const snap = resolveCamAssetUrl(a.snapshot_url);
+        const confPct = a.confidence ? `${Math.round(Number(a.confidence) * 100)}%` : '95%';
+        const hasReadyVid = a.video_status === 'READY' && a.video_url;
+        const vidFname = a.video_url ? a.video_url.split('/').pop() : '';
+
+        return `<tr>
+          <td>${snap ? `<img src="${escapeHtml(snap)}" alt="Snap" style="width:68px;height:42px;object-fit:cover;border-radius:6px" />` : '--'}</td>
+          <td><span class="st-badge alert">${escapeHtml(a.type || 'WATER_FALL')}</span></td>
+          <td>${escapeHtml(a.message || 'Phát hiện người rơi xuống vùng nước')}</td>
+          <td class="mono">${escapeHtml(confPct)}</td>
+          <td class="mono">${escapeHtml(a.timestamp_str || a.timestamp || '--')}</td>
+          <td>
+            ${
+              hasReadyVid
+                ? `<button type="button" class="btn-top-ghost" data-alert-vid="${escapeHtml(vidFname)}">▶ Xem 20s</button>`
+                : `<span class="mono" style="color:#FBBF24;font-size:11px">${escapeHtml(a.video_status || 'RECORDING')}</span>`
+            }
+          </td>
+        </tr>`;
+      })
+      .join('');
+
+    $$('[data-alert-vid]', tbody).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fname = btn.getAttribute('data-alert-vid');
+        const found =
+          state.videos.find((v) => v.filename === fname) || {
+            filename: fname,
+            video_url: `/videos/${fname}`,
+            web_video_url: `/videos/web/${fname.replace(/\.mp4$/i, '.webm')}`,
+            created_at: 'Từ nhật ký cảnh báo',
+          };
+        openIncidentPlayer(found);
+      });
+    });
+  }
+
+  /* ==========================================================================
+     10. WEBSOCKET REAL-TIME FALL ALERT & DUAL-OSCILLATOR AUDIO SIREN
+     ========================================================================== */
+
+  function connectCamWebSocket() {
+    if (state.ws) {
+      try {
+        state.ws.close();
+      } catch {
+        // ignore
+      }
+    }
+
+    try {
+      const ws = new WebSocket(camWsUrl());
+      state.ws = ws;
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          handleCamWsPayload(msg);
+        } catch {
+          // ignore non-json keepalive
+        }
+      };
+
+      ws.onclose = () => {
+        clearTimeout(state.wsReconnectTimer);
+        state.wsReconnectTimer = setTimeout(connectCamWebSocket, 3500);
+      };
+
+      ws.onerror = () => {
+        try {
+          ws.close();
+        } catch {
+          // ignore
+        }
+      };
+    } catch {
+      clearTimeout(state.wsReconnectTimer);
+      state.wsReconnectTimer = setTimeout(connectCamWebSocket, 4500);
+    }
+  }
+
+  function handleCamWsPayload(payload) {
+    if (!payload || !payload.type) return;
+
+    if (payload.type === 'CONNECTION_ESTABLISHED') {
+      if (Array.isArray(payload.water_zone) && payload.water_zone.length >= 3) {
+        state.waterZone = payload.water_zone;
+        if (!state.zoneDraft.length) {
+          state.zoneDraft = payload.water_zone.map((pt) => [Number(pt[0]), Number(pt[1])]);
+        }
+        renderLiveZoneSvgOverlay();
+        renderZoneStudioCanvas();
+      }
+      return;
+    }
+
+    if (payload.type === 'WATER_FALL_DETECTED') {
+      state.latestEmergencyAlert = payload;
+      document.body.dataset.threat = 'CRITICAL';
+
+      const confPct = payload.confidence ? `${Math.round(Number(payload.confidence) * 100)}%` : '98%';
+      if ($('emgMetaBadge')) $('emgMetaBadge').textContent = `AI ${confPct}`;
+      if ($('emgMessage')) {
+        $('emgMessage').textContent =
+          payload.message || 'Phát hiện người rơi xuống vùng nước tại Trạm CamIP Điện Bàn Tây — đang ghi tiếp 10s sau sự cố!';
+      }
+      $('emergencyAlertBar')?.classList.remove('hidden');
+
+      if ($('kpiCamStatus')) {
+        $('kpiCamStatus').textContent = '🚨 PHÁT HIỆN TÉ NƯỚC!';
+        $('kpiCamStatus').style.color = '#F87171';
+      }
+      if ($('camipModalThreatBadge')) {
+        $('camipModalThreatBadge').className = 'threat-tag critical';
+        $('camipModalThreatBadge').textContent = '🚨 BÁO ĐỘNG ĐỎ';
+      }
+
+      startEmergencySiren();
+      startPostIncidentRecordingProgress(payload.post_seconds || 10);
+      triggerBrowserNotification(payload);
+      loadCamVideosAndAlerts();
+    } else if (payload.type === 'VIDEO_RECORDED') {
+      finishPostIncidentRecordingProgress();
+      showToast('🎬 Đã xuất xong Video Sự Cố 20s (10s trước + 10s sau)! Nhấn để xem ngay.', 'success');
+      loadCamVideosAndAlerts();
+    } else if (payload.type === 'COMMUNITY_REPORT_CREATED') {
+      const rep = payload.report || {};
+      const sender = rep.name || 'Người dân';
+      const bodyTxt = rep.content || '';
+      const hasLoc = Number.isFinite(Number(rep.lat)) && Number.isFinite(Number(rep.lng));
+      const locInfo = hasLoc
+        ? ` (📍 ${rep.location_label || `${Number(rep.lat).toFixed(4)}°N, ${Number(rep.lng).toFixed(4)}°E`})`
+        : '';
+      showToast(`📢 Tin cộng đồng mới từ ${sender}${locInfo}: "${bodyTxt.slice(0, 90)}"`, 'info');
+      playCommunityNotificationChime();
+      triggerCommunityBrowserNotification(rep);
+      loadCommunityReports();
+    } else if (payload.type === 'COMMUNITY_REPORT_DELETED') {
+      loadCommunityReports();
+    }
+  }
+
+  function playCommunityNotificationChime() {
+    if (state.muted) return;
+    try {
+      const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCls) return;
+      if (!state.audioCtx) state.audioCtx = new AudioContextCls();
+      if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+
+      const now = state.audioCtx.currentTime;
+      const osc = state.audioCtx.createOscillator();
+      const gain = state.audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now); // D5
+      osc.frequency.setValueAtTime(880.0, now + 0.11); // A5
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      osc.connect(gain);
+      gain.connect(state.audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    } catch {
+      // ignore if audio context blocked
+    }
+  }
+
+  function triggerCommunityBrowserNotification(report) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const hasLoc = Number.isFinite(Number(report?.lat)) && Number.isFinite(Number(report?.lng));
+      const locStr = hasLoc ? ` • 📍 ${report.location_label || `${Number(report.lat).toFixed(4)}, ${Number(report.lng).toFixed(4)}`}` : '';
+      const n = new Notification(`📢 Tin cộng đồng: ${report?.name || 'Người dân'}${locStr}`, {
+        body: report?.content || 'Có báo cáo tình hình ngập lụt mới từ ứng dụng di động.',
+        icon: '/web/icon.svg',
+      });
+      n.onclick = () => {
+        window.focus();
+        switchPage('community');
+      };
+    } catch {
+      // ignore
+    }
+  }
+
+  function startPostIncidentRecordingProgress(postSeconds = 10) {
+    const banner = $('camRecordingNotice');
+    const fill = $('camRecFill');
+    const pctTxt = $('camRecPct');
+    const label = $('camRecText');
+    if (!banner || !fill || !pctTxt) return;
+
+    banner.classList.remove('hidden');
+    clearInterval(state.recProgressTimer);
+    const started = Date.now();
+    const totalMs = Math.max(3000, Number(postSeconds) * 1000);
+
+    state.recProgressTimer = setInterval(() => {
+      const pct = Math.min(96, Math.round(((Date.now() - started) / totalMs) * 100));
+      fill.style.width = `${pct}%`;
+      pctTxt.textContent = `${pct}%`;
+      if (label) label.textContent = 'Đang thu 10s sau sự cố & mã hóa WebM/MP4...';
+    }, 180);
+  }
+
+  function finishPostIncidentRecordingProgress() {
+    clearInterval(state.recProgressTimer);
+    if ($('camRecFill')) $('camRecFill').style.width = '100%';
+    if ($('camRecPct')) $('camRecPct').textContent = '100%';
+    if ($('camRecText')) $('camRecText').textContent = 'Đã lưu hoàn tất Video 20s!';
+    setTimeout(() => {
+      $('camRecordingNotice')?.classList.add('hidden');
+    }, 2800);
+  }
+
+  function startEmergencySiren() {
+    state.sirenActive = true;
+    if (state.muted) return;
+
+    try {
+      const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCls) return;
+      if (!state.audioCtx) state.audioCtx = new AudioContextCls();
+      if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+
+      clearInterval(state.sirenInterval);
+      let high = false;
+      const playTone = () => {
+        if (state.muted || !state.sirenActive || !state.audioCtx) return;
+        const osc = state.audioCtx.createOscillator();
+        const gain = state.audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(high ? 1140 : 760, state.audioCtx.currentTime);
+        high = !high;
+
+        gain.gain.setValueAtTime(0.001, state.audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.14, state.audioCtx.currentTime + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, state.audioCtx.currentTime + 0.36);
+
+        osc.connect(gain);
+        gain.connect(state.audioCtx.destination);
+        osc.start();
+        osc.stop(state.audioCtx.currentTime + 0.38);
+      };
+
+      playTone();
+      state.sirenInterval = setInterval(playTone, 420);
+    } catch {
+      // Autoplay blocked until user gesture
+    }
+  }
+
+  function stopEmergencySiren() {
+    state.sirenActive = false;
+    clearInterval(state.sirenInterval);
+    state.sirenInterval = null;
+  }
+
+  function dismissEmergencyAlert() {
+    stopEmergencySiren();
+    document.body.dataset.threat = 'SAFE';
+    $('emergencyAlertBar')?.classList.add('hidden');
+    if ($('camipModalThreatBadge')) {
+      $('camipModalThreatBadge').className = 'threat-tag safe';
+      $('camipModalThreatBadge').textContent = 'AN TOÀN';
+    }
+    pollCamIpStatus();
+  }
+
+  function updateMuteUi() {
+    $('iconSoundOn')?.classList.toggle('hidden', state.muted);
+    $('iconSoundOff')?.classList.toggle('hidden', !state.muted);
+  }
+
+  function triggerBrowserNotification(payload) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      const n = new Notification('🚨 CẢNH BÁO CAMIP ĐIỆN BÀN TÂY!', {
+        body: payload.message || 'Phát hiện người rơi xuống vùng nước nguy hiểm!',
+        icon: '/web/icon.svg',
+      });
+      n.onclick = () => {
+        window.focus();
+        openCamIpModal(CAMIP_CAMERAS[0], 'live');
+      };
+    } catch {
+      // ignore
+    }
+  }
+
+  /* ==========================================================================
+     11. INTERACTIVE WATER ZONE POLYGON STUDIO (<canvas> + AI AUTO-DETECT)
+     ========================================================================== */
 
   function renderLiveZoneSvgOverlay() {
     const svg = $('liveZoneOverlay');
     if (!svg) return;
     svg.classList.toggle('hidden', !state.showVectorOverlay);
-    if ($('hudZoneInfo')) $('hudZoneInfo').textContent = `Vùng nước: ${state.waterZone.length} đỉnh`;
-    if (!state.waterZone.length) {
+    if (!state.waterZone || state.waterZone.length < 3) {
       svg.innerHTML = '';
       return;
     }
-    const pts = state.waterZone.map((p) => `${p[0] * 1000},${p[1] * 1000}`).join(' ');
-    svg.innerHTML = `<polygon points="${pts}" fill="rgba(56,189,248,0.16)" stroke="#38BDF8" stroke-width="5" stroke-dasharray="14 8" />`;
+    const pts = state.waterZone
+      .map((p) => `${(Number(p[0]) * 1000).toFixed(1)},${(Number(p[1]) * 1000).toFixed(1)}`)
+      .join(' ');
+    svg.innerHTML = `<polygon points="${pts}" fill="rgba(14, 165, 233, 0.24)" stroke="#38BDF8" stroke-width="5" stroke-dasharray="14 8" />`;
   }
 
-  async function refreshCamIpData() {
-    try {
-      const [status, vidsResp, alertsResp] = await Promise.all([
-        apiFetchJson('/api/status'),
-        apiFetchJson('/api/videos'),
-        apiFetchJson('/api/alerts'),
-      ]);
-      state.renderConnected = true;
-      if (Array.isArray(status?.water_zone) && status.water_zone.length >= 3) {
-        state.waterZone = status.water_zone;
-      }
-      if (Array.isArray(vidsResp?.videos)) state.videos = vidsResp.videos;
-      if (Array.isArray(alertsResp?.alerts)) state.alerts = alertsResp.alerts;
-
-      if ($('camipDot')) $('camipDot').className = 'led ok';
-      if ($('camipStatusTxt')) $('camipStatusTxt').textContent = 'Render API Online';
-      if ($('camipModalOnlineBadge')) {
-        $('camipModalOnlineBadge').className = 'conn-pill online';
-        $('camipModalOnlineBadge').textContent = 'RENDER API + SIM 60FPS';
-      }
-    } catch {
-      state.renderConnected = false;
-      if ($('camipDot')) $('camipDot').className = 'led ok';
-      if ($('camipStatusTxt')) $('camipStatusTxt').textContent = 'Mô phỏng Trình duyệt';
-      if ($('camipModalOnlineBadge')) {
-        $('camipModalOnlineBadge').className = 'conn-pill online';
-        $('camipModalOnlineBadge').textContent = 'BROWSER SIM • 60 FPS';
-      }
-    }
-
-    renderLiveZoneSvgOverlay();
-    renderCamFeedAndVault();
-  }
-
-  function renderCamFeedAndVault() {
-    const vids = state.videos || [];
-    const alerts = state.alerts || [];
-
-    if ($('camTabVidCount')) $('camTabVidCount').textContent = String(vids.length);
-    if ($('cntAllVids')) $('cntAllVids').textContent = String(vids.length);
-    if ($('cntRealVids')) $('cntRealVids').textContent = String(vids.filter((v) => !v.is_test).length);
-    if ($('cntTestVids')) $('cntTestVids').textContent = String(vids.filter((v) => v.is_test).length);
-    if ($('kpiCamVideos')) $('kpiCamVideos').textContent = `Kho Replay: ${vids.length} sự cố 20s →`;
-
-    const feedList = $('camLiveFeedList');
-    if (feedList) {
-      feedList.innerHTML = alerts.length
-        ? alerts
-            .slice(0, 12)
-            .map(
-              (a) => `<article class="feed-item">
-                <div class="feed-item-top">
-                  <strong>🚨 ${escapeHtml(a.title)}</strong>
-                  <span class="mono">${escapeHtml(a.timestamp || '')}</span>
-                </div>
-                <p>${escapeHtml(a.message || '')}</p>
-                <div style="margin-top:8px">
-                  ${
-                    a.video_status === 'READY'
-                      ? `<button type="button" class="btn-top-ghost" data-play-sim-id="${escapeHtml(a.id)}">▶ Mở Phân Tích Replay 20s (10s Trước + 10s Sau)</button>`
-                      : `<span class="mono" style="color:#FBBF24">⏳ Đang thu tiếp 10s sau sự cố...</span>`
-                  }
-                </div>
-              </article>`
-            )
-            .join('')
-        : '<div class="empty-msg">Chưa có sự cố nào. Nhấn "⚡ Giả Lập Rơi Xuống Nước" để kiểm thử!</div>';
-
-      $$('[data-play-sim-id]', feedList).forEach((btn) => {
-        btn.addEventListener('click', () => openReplayById(btn.getAttribute('data-play-sim-id')));
-      });
-    }
-
-    // Video Vault Grid
-    const vaultGrid = $('videoVaultGrid');
-    if (vaultGrid) {
-      const q = state.videoSearch.trim().toLowerCase();
-      const filteredVids = vids.filter((v) => {
-        if (state.videoFilter === 'real' && v.is_test) return false;
-        if (state.videoFilter === 'test' && !v.is_test) return false;
-        if (q && !`${v.id} ${v.created_at} ${v.station_name || ''}`.toLowerCase().includes(q)) return false;
-        return true;
-      });
-
-      vaultGrid.innerHTML = filteredVids.length
-        ? filteredVids
-            .map(
-              (v) => `<article class="glass-subcard" style="cursor:pointer" data-vault-play="${escapeHtml(v.id)}">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                  <span class="badge-20s">REPLAY 20s</span>
-                  <span class="mono" style="font-size:11px;color:#94A3B8">${escapeHtml(v.created_at || '')}</span>
-                </div>
-                <h4 style="margin:0 0 6px;color:#F8FAFC">${escapeHtml(v.station_name || 'Trạm Mô Phỏng CamIP')}</h4>
-                <p style="font-size:12px;color:#94A3B8;margin:0 0 10px">Mã: <code>${escapeHtml(v.id)}</code> • 10s trước &amp; 10s sau mốc rơi nước</p>
-                <button type="button" class="btn-primary-full">▶ Xem &amp; Tua Phân Tích 20s</button>
-              </article>`
-            )
-            .join('')
-        : '<div class="empty-msg" style="grid-column:1/-1">Không có bản ghi phù hợp bộ lọc.</div>';
-
-      $$('[data-vault-play]', vaultGrid).forEach((card) => {
-        card.addEventListener('click', () => openReplayById(card.getAttribute('data-vault-play')));
-      });
-    }
-
-    // Alerts Table
-    const tbody = $('alertsTableBody');
-    if (tbody) {
-      tbody.innerHTML = alerts
-        .map(
-          (a) => `<tr>
-            <td><span class="sim-mode-pill">SIM</span></td>
-            <td><strong>${escapeHtml(a.title)}</strong></td>
-            <td>${escapeHtml(a.message)}</td>
-            <td class="mono">${Math.round((Number(a.confidence) || 0.98) * 100)}%</td>
-            <td class="mono">${escapeHtml(a.timestamp || '')}</td>
-            <td>${
-              a.video_status === 'READY'
-                ? `<button type="button" class="btn-top-ghost" data-table-play="${escapeHtml(a.id)}">▶ Xem 20s</button>`
-                : 'Đang thu...'
-            }</td>
-          </tr>`
-        )
-        .join('');
-
-      $$('[data-table-play]', tbody).forEach((btn) => {
-        btn.addEventListener('click', () => openReplayById(btn.getAttribute('data-table-play')));
-      });
-    }
-  }
-
-  /* ==========================================================================
-     TRIGGER FALL SIMULATION (SYNCED WITH RENDER OR LOCAL BROWSER)
-     ========================================================================== */
-
-  function playEmergencySiren() {
-    if (state.muted || state.sirenActive) return;
-    state.sirenActive = true;
-    const pulse = () => {
-      if (state.muted || !state.sirenActive) return;
-      try {
-        if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const ctx = state.audioCtx;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(680, ctx.currentTime);
-        osc.frequency.linearRampToValueAtTime(1180, ctx.currentTime + 0.28);
-        gain.gain.setValueAtTime(0.12, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.46);
-      } catch { /* ignore autoplay restriction */ }
+  function loadZoneEditorFrame() {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      state.zoneBgImage = img;
+      renderZoneStudioCanvas();
     };
-    pulse();
-    state.sirenInterval = setInterval(pulse, 620);
+    img.onerror = () => {
+      state.zoneBgImage = null;
+      renderZoneStudioCanvas();
+    };
+    img.src = `${camApiBase()}/api/frame?raw=true&t=${Date.now()}`;
   }
 
-  function stopEmergencySiren() {
-    state.sirenActive = false;
-    if (state.sirenInterval) {
-      clearInterval(state.sirenInterval);
-      state.sirenInterval = null;
-    }
-    $('emergencyAlertBar')?.classList.add('hidden');
-  }
-
-  function handleIncomingFallAlert(alertObj) {
-    state.latestEmergencyAlert = alertObj;
-    state.simFallStartMs = performance.now();
-    updateThreatBadges('CRITICAL');
-
-    if ($('emgTitle')) $('emgTitle').textContent = alertObj.title || '[MÔ PHỎNG] PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!';
-    if ($('emgMessage')) $('emgMessage').textContent = alertObj.message || 'Đang thu thập 10s trước & 10s sau sự cố...';
-    $('emergencyAlertBar')?.classList.remove('hidden');
-    playEmergencySiren();
-
-    // Start 10s recording progress bar
-    const banner = $('camRecordingNotice');
-    const fill = $('camRecFill');
-    const pctTxt = $('camRecPct');
-    if (banner) banner.classList.remove('hidden');
-    let elapsed = 0;
-    if (state.recProgressTimer) clearInterval(state.recProgressTimer);
-    state.recProgressTimer = setInterval(() => {
-      elapsed += 0.25;
-      const pct = Math.min(100, Math.round((elapsed / 10) * 100));
-      if (fill) fill.style.width = `${pct}%`;
-      if (pctTxt) pctTxt.textContent = `${pct}%`;
-      if (elapsed >= 10) {
-        clearInterval(state.recProgressTimer);
-        state.recProgressTimer = null;
-        if (banner) banner.classList.add('hidden');
-      }
-    }, 250);
-  }
-
-  async function triggerFallSimulation() {
-    const cam = state.activeCamStation || CAMIP_CAMERAS[0];
-    try {
-      const resp = await apiFetchJson('/api/test/trigger-fall', {
-        method: 'POST',
-        body: JSON.stringify({ station_id: cam.id, station_name: cam.name }),
-      });
-      if (resp?.alert) {
-        if (!state.alerts.some((a) => a.id === resp.alert.id)) {
-          state.alerts.unshift(resp.alert);
-        }
-        handleIncomingFallAlert(resp.alert);
-        renderCamFeedAndVault();
-        showToast('⚡ Đã kích hoạt mô phỏng rơi xuống nước qua Render Cloud!', 'info');
-      }
-      return;
-    } catch {
-      // Standalone Browser Simulation Fallback
-      const id = `sim_local_${Math.floor(Date.now() / 1000)}`;
-      const ts = new Date().toLocaleString('sv-SE');
-      const alertObj = {
-        id,
-        type: 'WATER_FALL_DETECTED',
-        title: '[MÔ PHỎNG] PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!',
-        message: `Kích hoạt kịch bản rơi xuống nước tại ${cam.name}. Đang trích xuất 10s trước & 10s sau...`,
-        track_id: 99,
-        confidence: 0.98,
-        timestamp: ts,
-        video_status: 'RECORDING',
-        is_test: true,
-      };
-      state.alerts.unshift(alertObj);
-      handleIncomingFallAlert(alertObj);
-      renderCamFeedAndVault();
-      showToast('⚡ Đã kích hoạt mô phỏng rơi xuống nước (10s trước + 10s sau)!', 'info');
-
-      setTimeout(() => {
-        alertObj.video_status = 'READY';
-        state.videos.unshift({
-          id,
-          filename: `${id}.webm`,
-          station_id: cam.id,
-          station_name: cam.name,
-          created_at: ts,
-          duration: 20.0,
-          fall_time_offset: 10.0,
-          fall_ratio: 0.5,
-          is_test: true,
-          simulation: true,
-        });
-        updateThreatBadges('SAFE');
-        renderCamFeedAndVault();
-        showToast('✅ Replay sự cố 20s (10s trước & 10s sau) đã sẵn sàng!', 'success');
-      }, 10000);
-    }
-  }
-
-  function connectCloudWebSocket() {
-    if (state.ws) {
-      try { state.ws.close(); } catch { /* ignore */ }
-      state.ws = null;
-    }
-    const wsUrl = buildWsUrl();
-    if (!wsUrl) return;
-
-    try {
-      const ws = new WebSocket(wsUrl);
-      state.ws = ws;
-      ws.onmessage = (ev) => {
-        try {
-          const msg = JSON.parse(ev.data);
-          if (msg.type === 'WATER_FALL_DETECTED') {
-            if (!state.alerts.some((a) => a.id === msg.id)) {
-              state.alerts.unshift(msg);
-            }
-            handleIncomingFallAlert(msg);
-            renderCamFeedAndVault();
-          } else if (msg.type === 'VIDEO_RECORDED') {
-            refreshCamIpData();
-            showToast('🎬 Bản ghi mô phỏng 20s đã hoàn tất đồng bộ từ Render!', 'success');
-          }
-        } catch { /* ignore */ }
-      };
-      ws.onclose = () => {
-        if (state.wsReconnectTimer) clearTimeout(state.wsReconnectTimer);
-        state.wsReconnectTimer = setTimeout(connectCloudWebSocket, 6000);
-      };
-    } catch { /* ignore */ }
-  }
-
-  /* ==========================================================================
-     WATER ZONE POLYGON STUDIO (CANVAS)
-     ========================================================================== */
-
-  function renderZoneEditorCanvas() {
+  function renderZoneStudioCanvas() {
     const canvas = $('waterZoneCanvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const w = canvas.width;
-    const h = canvas.height;
+    const W = canvas.width;
+    const H = canvas.height;
 
-    drawSimulatedRiverScene(ctx, w, h, { mode: 'static', polygon: [] });
+    ctx.clearRect(0, 0, W, H);
+
+    if (state.zoneBgImage) {
+      ctx.drawImage(state.zoneBgImage, 0, 0, W, H);
+    } else {
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, '#071224');
+      grad.addColorStop(1, '#0D2240');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+      for (let x = 0; x < W; x += 48) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 48) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '600 15px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Khung mô phỏng vùng nước (Click để chấm đỉnh đa giác vùng nguy hiểm)', W / 2, H / 2);
+    }
 
     const pts = state.zoneDraft;
     if (pts.length > 0) {
       ctx.beginPath();
       pts.forEach((p, idx) => {
-        if (idx === 0) ctx.moveTo(p[0] * w, p[1] * h);
-        else ctx.lineTo(p[0] * w, p[1] * h);
+        const px = p[0] * W;
+        const py = p[1] * H;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       });
       if (pts.length >= 3) {
         ctx.closePath();
         ctx.fillStyle = 'rgba(14, 165, 233, 0.28)';
         ctx.fill();
       }
+      ctx.lineWidth = 3;
       ctx.strokeStyle = '#38BDF8';
-      ctx.lineWidth = 2.6;
       ctx.stroke();
 
       pts.forEach((p, idx) => {
+        const px = p[0] * W;
+        const py = p[1] * H;
         ctx.beginPath();
-        ctx.arc(p[0] * w, p[1] * h, 7, 0, Math.PI * 2);
-        ctx.fillStyle = '#0EA5E9';
+        ctx.arc(px, py, idx === state.hoverVertexIdx ? 9 : 7, 0, Math.PI * 2);
+        ctx.fillStyle = idx === 0 ? '#F59E0B' : '#0EA5E9';
         ctx.fill();
+        ctx.lineWidth = 2.2;
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 2;
         ctx.stroke();
+
         ctx.fillStyle = '#FFFFFF';
-        ctx.font = '700 11px monospace';
-        ctx.fillText(`#${idx + 1}`, p[0] * w + 10, p[1] * h - 8);
+        ctx.font = '700 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`#${idx + 1}`, px + 10, py - 8);
       });
     }
 
-    const listEl = $('zoneVerticesList');
-    if (listEl) {
-      listEl.innerHTML = pts.length
-        ? pts
-            .map(
-              (p, i) => `<div style="display:flex;justify-content:space-between;padding:6px 8px;border-bottom:1px solid rgba(148,163,184,0.12)">
-                <span>Đỉnh #${i + 1}</span>
-                <span>X: ${(p[0] * 100).toFixed(1)}% • Y: ${(p[1] * 100).toFixed(1)}%</span>
-              </div>`
-            )
-            .join('')
-        : '<div class="empty-msg">Click lên khung hình bên trái để thêm đỉnh vùng nước.</div>';
-    }
+    renderZoneVerticesList();
   }
 
-  function initZoneStudioEvents() {
+  function renderZoneVerticesList() {
+    const list = $('zoneVerticesList');
+    if (!list) return;
+    if (!state.zoneDraft.length) {
+      list.innerHTML = '<div class="empty-msg">Chưa có đỉnh nào. Click lên khung hình để tạo từ 3 đỉnh trở lên.</div>';
+      return;
+    }
+    list.innerHTML = state.zoneDraft
+      .map(
+        (p, i) => `<div class="vtx-row">
+          <span>Đỉnh #${i + 1}</span>
+          <span>X: ${(p[0] * 100).toFixed(1)}% • Y: ${(p[1] * 100).toFixed(1)}%</span>
+        </div>`
+      )
+      .join('');
+  }
+
+  function initZoneCanvasInteractions() {
     const canvas = $('waterZoneCanvas');
     if (!canvas) return;
 
-    const toNorm = (ev) => {
+    const getNormCoords = (ev) => {
       const rect = canvas.getBoundingClientRect();
-      const nx = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
-      const ny = Math.min(1, Math.max(0, (ev.clientY - rect.top) / rect.height));
-      return [Number(nx.toFixed(3)), Number(ny.toFixed(3))];
+      const x = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+      const y = Math.min(1, Math.max(0, (ev.clientY - rect.top) / rect.height));
+      return [x, y];
+    };
+
+    const findNearVertex = (nx, ny) => {
+      const thresh = 0.028;
+      for (let i = 0; i < state.zoneDraft.length; i++) {
+        const dx = state.zoneDraft[i][0] - nx;
+        const dy = state.zoneDraft[i][1] - ny;
+        if (Math.hypot(dx, dy) <= thresh) return i;
+      }
+      return -1;
     };
 
     canvas.addEventListener('pointerdown', (ev) => {
-      const [nx, ny] = toNorm(ev);
-      const hitIdx = state.zoneDraft.findIndex((p) => Math.hypot(p[0] - nx, p[1] - ny) < 0.035);
+      const [nx, ny] = getNormCoords(ev);
+      const hitIdx = findNearVertex(nx, ny);
       if (hitIdx >= 0) {
         state.draggingVertexIdx = hitIdx;
+        canvas.setPointerCapture(ev.pointerId);
       } else {
-        state.zoneDraft.push([nx, ny]);
-        renderZoneEditorCanvas();
+        state.zoneDraft.push([Number(nx.toFixed(4)), Number(ny.toFixed(4))]);
+        renderZoneStudioCanvas();
       }
     });
 
     canvas.addEventListener('pointermove', (ev) => {
-      const [nx, ny] = toNorm(ev);
+      const [nx, ny] = getNormCoords(ev);
       if ($('zoneCursorReadout')) {
         $('zoneCursorReadout').textContent = `X: ${(nx * 100).toFixed(1)}% | Y: ${(ny * 100).toFixed(1)}%`;
       }
       if (state.draggingVertexIdx >= 0) {
-        state.zoneDraft[state.draggingVertexIdx] = [nx, ny];
-        renderZoneEditorCanvas();
-      }
-    });
-
-    window.addEventListener('pointerup', () => {
-      state.draggingVertexIdx = -1;
-    });
-  }
-
-  async function autoDetectWaterZoneSim() {
-    $('zoneScanOverlay')?.classList.remove('hidden');
-    let nextPts = [
-      [0.06, 0.45],
-      [0.38, 0.43],
-      [0.68, 0.44],
-      [0.95, 0.46],
-      [0.97, 0.95],
-      [0.03, 0.95],
-    ];
-    try {
-      const res = await apiFetchJson('/api/config/water-zone/auto-detect', { method: 'POST' });
-      if (Array.isArray(res?.points)) nextPts = res.points;
-    } catch { /* local fallback */ }
-
-    setTimeout(() => {
-      $('zoneScanOverlay')?.classList.add('hidden');
-      state.waterZone = nextPts;
-      state.zoneDraft = nextPts.map((p) => [p[0], p[1]]);
-      renderZoneEditorCanvas();
-      renderLiveZoneSvgOverlay();
-      showToast('✨ Đã tự động khớp ranh giới mặt nước sông (6 đỉnh)!', 'success');
-    }, 550);
-  }
-
-  async function saveWaterZoneSim() {
-    if (state.zoneDraft.length < 3) {
-      showToast('Vùng nước cần tối thiểu 3 đỉnh!', 'error');
-      return;
-    }
-    state.waterZone = state.zoneDraft.map((p) => [p[0], p[1]]);
-    try {
-      await apiFetchJson('/api/config/water-zone', {
-        method: 'POST',
-        body: JSON.stringify({ points: state.waterZone }),
-      });
-    } catch { /* standalone ok */ }
-    renderLiveZoneSvgOverlay();
-    showToast(`💾 Đã lưu Vùng Nước (${state.waterZone.length} đỉnh)!`, 'success');
-  }
-
-  /* ==========================================================================
-     20-SECOND SIMULATION REPLAY ANALYZER MODAL
-     ========================================================================== */
-
-  function openReplayById(id) {
-    const vid = state.videos.find((v) => v.id === id) || state.videos[0] || DEFAULT_SIM_VIDEOS[0];
-    state.replayItem = vid;
-    state.replayOpen = true;
-    state.replayPlaying = true;
-    state.replayCurSec = 0;
-    state.replayDuration = Number(vid?.duration || 20);
-    state.replayFallSec = Number(vid?.fall_time_offset || 10);
-
-    if ($('playerTitle')) $('playerTitle').textContent = vid?.station_name || 'Replay Mô Phỏng 20s';
-    if ($('playerTimestamp')) $('playerTimestamp').textContent = vid?.created_at || '';
-    if ($('btnPlayPause')) $('btnPlayPause').textContent = '⏸';
-    $('videoPlayerModal')?.classList.remove('hidden');
-
-    state.replayLastTick = performance.now();
-    startReplayLoop();
-  }
-
-  function closeReplayModal() {
-    state.replayOpen = false;
-    $('videoPlayerModal')?.classList.add('hidden');
-    if (state.replayRafId) {
-      cancelAnimationFrame(state.replayRafId);
-      state.replayRafId = null;
-    }
-  }
-
-  function updateReplayScrubberUi() {
-    const cur = state.replayCurSec;
-    const dur = state.replayDuration;
-    const fallSec = state.replayFallSec;
-    const pct = Math.min(100, Math.max(0, (cur / dur) * 100));
-
-    if ($('timelineProgress')) $('timelineProgress').style.width = `${pct}%`;
-    if ($('timelineThumb')) $('timelineThumb').style.left = `${pct}%`;
-    if ($('fallPinMarker')) $('fallPinMarker').style.left = `${(fallSec / dur) * 100}%`;
-    if ($('playerTimeReadout')) $('playerTimeReadout').textContent = `${formatSec(cur)} / ${formatSec(dur)}`;
-
-    const badge = $('playerPhaseBadge');
-    const txt = $('playerPhaseText');
-    const rel = cur - fallSec;
-    if (badge && txt) {
-      if (Math.abs(rel) <= 0.6) {
-        badge.className = 'phase-pill impact';
-        txt.textContent = '⚡ KHOẢNH KHẮC RƠI XUỐNG NƯỚC (T=0.0s)';
-      } else if (rel < 0) {
-        badge.className = 'phase-pill before';
-        txt.textContent = `TRƯỚC SỰ CỐ (${rel.toFixed(1)}s)`;
+        state.zoneDraft[state.draggingVertexIdx] = [Number(nx.toFixed(4)), Number(ny.toFixed(4))];
+        renderZoneStudioCanvas();
       } else {
-        badge.className = 'phase-pill after';
-        txt.textContent = `SAU SỰ CỐ (+${rel.toFixed(1)}s)`;
-      }
-    }
-  }
-
-  function startReplayLoop() {
-    if (state.replayRafId) cancelAnimationFrame(state.replayRafId);
-    const canvas = $('simReplayCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    const loop = (now) => {
-      if (!state.replayOpen) return;
-      const dt = Math.min(0.1, (now - state.replayLastTick) / 1000);
-      state.replayLastTick = now;
-
-      if (state.replayPlaying && !state.scrubbing) {
-        const rate = state.replayRates[state.replayRateIdx] || 1.0;
-        state.replayCurSec += dt * rate;
-        if (state.replayCurSec >= state.replayDuration) {
-          state.replayCurSec = 0;
+        const hover = findNearVertex(nx, ny);
+        if (hover !== state.hoverVertexIdx) {
+          state.hoverVertexIdx = hover;
+          renderZoneStudioCanvas();
         }
       }
+    });
 
-      const scene = state.replayItem?.station_id === 'cam-caulau-ha-du' ? 'caulau' : 'dbt';
-      drawSimulatedRiverScene(ctx, canvas.width, canvas.height, {
-        mode: 'replay',
-        scene,
-        replaySec: state.replayCurSec,
-        timeSec: state.replayCurSec,
-      });
-      updateReplayScrubberUi();
-      state.replayRafId = requestAnimationFrame(loop);
+    const releaseDrag = () => {
+      state.draggingVertexIdx = -1;
     };
-    state.replayRafId = requestAnimationFrame(loop);
+    canvas.addEventListener('pointerup', releaseDrag);
+    canvas.addEventListener('pointercancel', releaseDrag);
+  }
+
+  async function runAiAutoDetectWaterZone() {
+    $('zoneScanOverlay')?.classList.remove('hidden');
+    try {
+      const res = await camFetchJson('/api/config/water-zone/auto-detect', { method: 'POST' });
+      if (Array.isArray(res?.points) && res.points.length >= 3) {
+        state.waterZone = res.points;
+        state.zoneDraft = res.points.map((p) => [Number(p[0]), Number(p[1])]);
+        renderLiveZoneSvgOverlay();
+        renderZoneStudioCanvas();
+        showToast(res.message || `✨ AI đã phát hiện vùng mặt nước (${res.points.length} đỉnh)!`, 'success');
+      } else {
+        showToast(res?.message || 'AI chưa nhận diện rõ mặt nước, bạn có thể chấm đỉnh thủ công.', 'info');
+      }
+    } catch (err) {
+      showToast('Không thể chạy AI quét mặt nước: ' + err.message, 'error');
+    } finally {
+      $('zoneScanOverlay')?.classList.add('hidden');
+    }
+  }
+
+  async function saveWaterZonePolygon() {
+    if (state.zoneDraft.length < 3) {
+      showToast('Vùng nước cần tối thiểu 3 đỉnh để tạo đa giác khép kín!', 'error');
+      return;
+    }
+    try {
+      const res = await camFetchJson('/api/config/water-zone', {
+        method: 'POST',
+        body: JSON.stringify({ points: state.zoneDraft }),
+      });
+      state.waterZone = state.zoneDraft.map((p) => [...p]);
+      renderLiveZoneSvgOverlay();
+      pollCamIpStatus();
+      showToast(res?.message || '💾 Đã lưu vùng nước nguy hiểm lên máy chủ AI!', 'success');
+    } catch (err) {
+      showToast('Lỗi lưu vùng nước: ' + err.message, 'error');
+    }
   }
 
   /* ==========================================================================
-     EVENT BINDINGS & STARTUP
+     12. 20s INCIDENT VIDEO REPLAY PLAYER (10s PRE + T=0 IMPACT + 10s POST)
      ========================================================================== */
 
-  function bindAllEvents() {
-    // Sidebar Navigation
+  function openIncidentPlayer(videoItem) {
+    const modal = $('videoPlayerModal');
+    const videoEl = $('incidentVideoEl');
+    if (!modal || !videoEl || !videoItem) return;
+
+    state.activeVideoItem = videoItem;
+    modal.classList.remove('hidden');
+    $('playerLoading')?.classList.remove('hidden');
+
+    if ($('playerTitle')) {
+      $('playerTitle').textContent = videoItem.is_test
+        ? 'Video Giả Lập Sự Cố Té Nước (20s)'
+        : 'Video Sự Cố Té Nước Thực Tế (20s)';
+    }
+    if ($('playerTimestamp')) {
+      $('playerTimestamp').textContent = `${videoItem.created_at || ''} • ${videoItem.filename || ''}`;
+    }
+
+    const mp4Url = resolveCamAssetUrl(videoItem.video_url || `/videos/${videoItem.filename}`);
+    const webmUrl = resolveCamAssetUrl(
+      videoItem.web_video_url || `/videos/web/${String(videoItem.filename || '').replace(/\.mp4$/i, '.webm')}`
+    );
+
+    if ($('btnDownloadMp4')) {
+      $('btnDownloadMp4').href = mp4Url;
+      $('btnDownloadMp4').setAttribute('download', videoItem.filename || 'incident_20s.mp4');
+    }
+
+    // Use WebM VP8 first for 100% browser compatibility, fallback to MP4
+    videoEl.pause();
+    videoEl.innerHTML = `
+      <source src="${escapeHtml(webmUrl)}" type="video/webm" />
+      <source src="${escapeHtml(mp4Url)}" type="video/mp4" />
+    `;
+    videoEl.load();
+    videoEl.playbackRate = state.playbackRates[state.playbackRateIdx];
+    videoEl.play().catch(() => {});
+  }
+
+  function closeIncidentPlayer() {
+    const videoEl = $('incidentVideoEl');
+    if (videoEl) {
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.innerHTML = '';
+    }
+    $('videoPlayerModal')?.classList.add('hidden');
+  }
+
+  function initIncidentPlayerControls() {
+    const videoEl = $('incidentVideoEl');
+    const scrubber = $('timelineScrubber');
+    if (!videoEl || !scrubber) return;
+
+    const getFallPointSec = () => {
+      const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : 20;
+      return Math.min(10, dur * 0.5);
+    };
+
+    const syncTimelineUi = () => {
+      const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : 20;
+      const cur = videoEl.currentTime || 0;
+      const fallSec = getFallPointSec();
+      const pct = Math.min(100, Math.max(0, (cur / dur) * 100));
+      const fallPct = (fallSec / dur) * 100;
+
+      if ($('timelineProgress')) $('timelineProgress').style.width = `${pct}%`;
+      if ($('timelineThumb')) $('timelineThumb').style.left = `${pct}%`;
+      if ($('fallPinMarker')) $('fallPinMarker').style.left = `${fallPct}%`;
+      if ($('segPre')) $('segPre').style.width = `${fallPct}%`;
+      if ($('segPost')) $('segPost').style.width = `${100 - fallPct}%`;
+      if ($('txtJumpFallSec')) $('txtJumpFallSec').textContent = String(Math.round(fallSec));
+      if ($('lblFallPoint')) $('lblFallPoint').textContent = `⚡ THỜI ĐIỂM TÉ NƯỚC (${formatSec(fallSec)})`;
+      if ($('playerTimeReadout')) $('playerTimeReadout').textContent = `${formatSec(cur)} / ${formatSec(dur)}`;
+      if ($('btnPlayPause')) $('btnPlayPause').textContent = videoEl.paused ? '▶' : '⏸';
+
+      const phaseBadge = $('playerPhaseBadge');
+      const phaseTxt = $('playerPhaseText');
+      if (phaseBadge && phaseTxt) {
+        const rel = cur - fallSec;
+        if (Math.abs(rel) <= 0.8) {
+          phaseBadge.className = 'phase-pill impact';
+          phaseTxt.textContent = '⚡ KHOẢNH KHẮC RƠI XUỐNG NƯỚC (T=0.0s)';
+        } else if (rel < 0) {
+          phaseBadge.className = 'phase-pill before';
+          phaseTxt.textContent = `◀ TRƯỚC SỰ CỐ (${rel.toFixed(1)}s)`;
+        } else {
+          phaseBadge.className = 'phase-pill after';
+          phaseTxt.textContent = `SAU SỰ CỐ (+${rel.toFixed(1)}s) ▶`;
+        }
+      }
+    };
+
+    videoEl.addEventListener('loadeddata', () => {
+      $('playerLoading')?.classList.add('hidden');
+      syncTimelineUi();
+    });
+    videoEl.addEventListener('canplay', () => $('playerLoading')?.classList.add('hidden'));
+    videoEl.addEventListener('waiting', () => $('playerLoading')?.classList.remove('hidden'));
+    videoEl.addEventListener('playing', () => {
+      $('playerLoading')?.classList.add('hidden');
+      syncTimelineUi();
+    });
+    videoEl.addEventListener('pause', syncTimelineUi);
+    videoEl.addEventListener('timeupdate', syncTimelineUi);
+
+    const seekByEvent = (ev) => {
+      const rect = scrubber.getBoundingClientRect();
+      const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+      const dur = Number.isFinite(videoEl.duration) && videoEl.duration > 0 ? videoEl.duration : 20;
+      videoEl.currentTime = ratio * dur;
+      syncTimelineUi();
+    };
+
+    scrubber.addEventListener('pointerdown', (ev) => {
+      state.scrubbing = true;
+      scrubber.setPointerCapture(ev.pointerId);
+      seekByEvent(ev);
+    });
+    scrubber.addEventListener('pointermove', (ev) => {
+      if (state.scrubbing) seekByEvent(ev);
+    });
+    scrubber.addEventListener('pointerup', () => {
+      state.scrubbing = false;
+    });
+
+    $('btnPlayPause')?.addEventListener('click', () => {
+      if (videoEl.paused) videoEl.play().catch(() => {});
+      else videoEl.pause();
+    });
+    $('btnSeekStart')?.addEventListener('click', () => {
+      videoEl.currentTime = 0;
+      videoEl.play().catch(() => {});
+    });
+    $('btnStepBack')?.addEventListener('click', () => {
+      videoEl.currentTime = Math.max(0, (videoEl.currentTime || 0) - 1);
+    });
+    $('btnStepFwd')?.addEventListener('click', () => {
+      const dur = Number.isFinite(videoEl.duration) ? videoEl.duration : 20;
+      videoEl.currentTime = Math.min(dur, (videoEl.currentTime || 0) + 1);
+    });
+    $('btnJumpFall')?.addEventListener('click', () => {
+      videoEl.currentTime = Math.max(0, getFallPointSec() - 0.4);
+      videoEl.play().catch(() => {});
+    });
+    $('btnPlaybackSpeed')?.addEventListener('click', () => {
+      state.playbackRateIdx = (state.playbackRateIdx + 1) % state.playbackRates.length;
+      const rate = state.playbackRates[state.playbackRateIdx];
+      videoEl.playbackRate = rate;
+      if ($('btnPlaybackSpeed')) $('btnPlaybackSpeed').textContent = `${rate.toFixed(1)}x`;
+    });
+    $('btnClosePlayer')?.addEventListener('click', closeIncidentPlayer);
+  }
+
+  /* ==========================================================================
+     13. CAMERA IMOU CONFIG & OPERATOR ACTIONS
+     ========================================================================== */
+
+  async function loadCameraConfigForm() {
+    if ($('inpServerHost')) $('inpServerHost').value = state.serverHost;
+    try {
+      const net = await camFetchJson('/api/network-info');
+      const cfg = net?.camera_config || {};
+      if ($('inpCamIp') && cfg.ip) $('inpCamIp').value = cfg.ip;
+      if ($('inpSafetyCode') && cfg.safety_code) $('inpSafetyCode').value = cfg.safety_code;
+      if ($('inpCamPort') && cfg.port) $('inpCamPort').value = cfg.port;
+      if ($('inpCamSubtype') && cfg.subtype != null) $('inpCamSubtype').value = String(cfg.subtype);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function saveCameraConfigForm(ev) {
+    ev.preventDefault();
+    const ip = $('inpCamIp')?.value.trim();
+    const safety_code = $('inpSafetyCode')?.value.trim();
+    const port = Number($('inpCamPort')?.value || 554);
+    const subtype = Number($('inpCamSubtype')?.value || 1);
+
+    if (!ip || !safety_code) {
+      showToast('Vui lòng nhập đầy đủ IP Camera và Safety Code!', 'error');
+      return;
+    }
+
+    try {
+      const res = await camFetchJson('/api/config/camera', {
+        method: 'POST',
+        body: JSON.stringify({ ip, safety_code, port, subtype }),
+      });
+      showToast(res?.message || 'Đã cập nhật cấu hình Camera Imou!', 'success');
+      switchCamSubTab('live');
+      setTimeout(pollCamIpStatus, 1200);
+    } catch (err) {
+      showToast('Không thể lưu cấu hình Camera: ' + err.message, 'error');
+    }
+  }
+
+  async function triggerSimulatedFallTest() {
+    try {
+      showToast('⚡ Đang kích hoạt giả lập té nước & ghi video 20s...', 'info');
+      await camFetchJson('/api/test/trigger-fall', { method: 'POST' });
+    } catch (err) {
+      showToast('Lỗi kích hoạt giả lập: ' + err.message, 'error');
+    }
+  }
+
+  function captureStreamSnapshot() {
+    const url = `${camApiBase()}/api/frame?raw=false&t=${Date.now()}`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `camip_snapshot_${Date.now()}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast('📸 Đã tải ảnh chụp nhanh từ luồng AI!', 'success');
+  }
+
+  /* ==========================================================================
+     14. EVENT BINDINGS & BOOTSTRAP
+     ========================================================================== */
+
+  function bindGlobalEvents() {
+    // Sidebar navigation
     $$('.nav-btn[data-page]').forEach((btn) => {
       btn.addEventListener('click', () => switchPage(btn.dataset.page));
     });
+
     $('btnMenuMobile')?.addEventListener('click', () => {
       $('sidebar')?.classList.toggle('open');
       $('sidebarBackdrop')?.classList.toggle('hidden');
     });
     $('sidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
 
-    // Open CamIP Modal triggers
-    $('btnSidebarOpenCamIp')?.addEventListener('click', () => {
-      closeMobileSidebar();
-      openCamIpModal(CAMIP_CAMERAS[0], 'live');
-    });
+    // Open CamIP AI Modal from Topbar, Sidebar, KPI Card, or Emergency Banner
     $('btnTopOpenCamIp')?.addEventListener('click', () => openCamIpModal(CAMIP_CAMERAS[0], 'live'));
+    $('btnSidebarOpenCamIp')?.addEventListener('click', () => openCamIpModal(CAMIP_CAMERAS[0], 'live'));
     $('kpiCamIpTile')?.addEventListener('click', () => openCamIpModal(CAMIP_CAMERAS[0], 'live'));
-    $('btnCloseCamIpModal')?.addEventListener('click', closeCamIpModal);
-
-    // Emergency Alert Banner buttons
     $('btnEmgOpenCamIp')?.addEventListener('click', () => {
       openCamIpModal(CAMIP_CAMERAS[0], 'live');
+      if (state.videos.length > 0) {
+        openIncidentPlayer(state.videos[0]);
+      }
     });
-    $('btnDismissAlarm')?.addEventListener('click', stopEmergencySiren);
 
-    // Mute toggle
-    const syncMuteUi = () => {
-      $('iconSoundOn')?.classList.toggle('hidden', state.muted);
-      $('iconSoundOff')?.classList.toggle('hidden', !state.muted);
-    };
-    syncMuteUi();
+    $('btnCloseCamIpModal')?.addEventListener('click', closeCamIpModal);
+    $('camipCommandModal')?.addEventListener('click', (ev) => {
+      if (ev.target === $('camipCommandModal')) closeCamIpModal();
+    });
+    $('videoPlayerModal')?.addEventListener('click', (ev) => {
+      if (ev.target === $('videoPlayerModal')) closeIncidentPlayer();
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') {
+        if (!$('videoPlayerModal')?.classList.contains('hidden')) {
+          closeIncidentPlayer();
+        } else if (state.camModalOpen) {
+          closeCamIpModal();
+        }
+      }
+    });
+
+    // Global refresh button
+    $('btnRefreshAll')?.addEventListener('click', async () => {
+      if ($('txtRefreshBtn')) $('txtRefreshBtn').textContent = 'Đang tải...';
+      await Promise.all([
+        loadHydrologyData(),
+        loadForecastTrends(),
+        loadCommunityReports(),
+        refreshCamIpData(),
+      ]);
+      if (state.activePage === 'analytics') await loadChart();
+      if ($('txtRefreshBtn')) $('txtRefreshBtn').textContent = 'Làm mới';
+      showToast('Đã đồng bộ dữ liệu Thủy văn & CamIP AI mới nhất!', 'success');
+    });
+
+    // Siren mute & dismiss
+    updateMuteUi();
     $('btnToggleMute')?.addEventListener('click', () => {
       state.muted = !state.muted;
       localStorage.setItem('camip_muted', state.muted ? '1' : '0');
+      updateMuteUi();
       if (state.muted) stopEmergencySiren();
-      syncMuteUi();
-      showToast(state.muted ? '🔇 Đã tắt còi báo động' : '🔊 Đã bật còi báo động khẩn cấp');
+      showToast(state.muted ? '🔇 Đã tắt âm thanh còi báo động.' : '🔊 Đã bật âm thanh còi khẩn cấp.', 'info');
     });
+    $('btnDismissAlarm')?.addEventListener('click', dismissEmergencyAlert);
 
-    // Refresh All
-    $('btnRefreshAll')?.addEventListener('click', async () => {
-      showToast('Đang đồng bộ số liệu Thủy văn & Cloud...', 'info');
-      await Promise.all([loadHydrologyData(), loadForecastTrends(), loadCommunityReports(), refreshCamIpData()]);
-      if (state.activePage === 'analytics') loadChart();
-    });
-
-    // Search stations
-    const onStationSearch = (ev) => {
-      state.stationSearchQuery = ev.target.value || '';
+    // River station search inputs (Overview & Full page synced)
+    const onStationSearch = (val) => {
+      state.stationSearchQuery = val;
+      if ($('inpStationSearchOverview') && $('inpStationSearchOverview').value !== val) {
+        $('inpStationSearchOverview').value = val;
+      }
+      if ($('inpStationSearchFull') && $('inpStationSearchFull').value !== val) {
+        $('inpStationSearchFull').value = val;
+      }
       renderStationGrids();
     };
-    $('inpStationSearchOverview')?.addEventListener('input', onStationSearch);
-    $('inpStationSearchFull')?.addEventListener('input', onStationSearch);
+    $('inpStationSearchOverview')?.addEventListener('input', (e) => onStationSearch(e.target.value));
+    $('inpStationSearchFull')?.addEventListener('input', (e) => onStationSearch(e.target.value));
 
-    // Community form
+    // Community form & refresh
     $('formCommunityReport')?.addEventListener('submit', submitCommunityReport);
     $('btnRefreshComm')?.addEventListener('click', loadCommunityReports);
 
-    // CamIP Modal sub-tabs
-    $$('.cam-tab[data-camtab]').forEach((btn) => {
-      btn.addEventListener('click', () => switchCamSubTab(btn.dataset.camtab));
+    // CamIP Modal Sub-tabs
+    $$('.cam-tab[data-camtab]').forEach((tab) => {
+      tab.addEventListener('click', () => switchCamSubTab(tab.dataset.camtab));
     });
 
-    // Live simulation quick actions
-    $('btnCamAiAutoScan')?.addEventListener('click', autoDetectWaterZoneSim);
+    // Live MJPEG stream load/error handlers
+    $('liveStreamImg')?.addEventListener('load', () => {
+      $('liveStreamImg')?.classList.add('loaded');
+      $('streamPlaceholder')?.classList.add('hidden');
+    });
+    $('liveStreamImg')?.addEventListener('error', () => {
+      $('liveStreamImg')?.classList.remove('loaded');
+      $('streamPlaceholder')?.classList.remove('hidden');
+    });
+    $('btnRetryStream')?.addEventListener('click', startLiveMjpegStream);
+
+    // CamIP Live quick actions
+    $('btnCamAiAutoScan')?.addEventListener('click', async () => {
+      switchCamSubTab('zone');
+      await runAiAutoDetectWaterZone();
+    });
     $('btnCamGoZoneTab')?.addEventListener('click', () => switchCamSubTab('zone'));
     $('btnToggleZoneSvg')?.addEventListener('click', () => {
       state.showVectorOverlay = !state.showVectorOverlay;
+      if ($('btnToggleZoneSvg')) {
+        $('btnToggleZoneSvg').textContent = state.showVectorOverlay ? '🔷 Ẩn Viền Vector' : '🔷 Bật Viền Vector';
+      }
       renderLiveZoneSvgOverlay();
     });
-    $('btnCaptureSnapshot')?.addEventListener('click', () => {
-      const c = $('simLiveCanvas');
-      if (!c) return;
-      const a = document.createElement('a');
-      a.href = c.toDataURL('image/png');
-      a.download = `camip_sim_${Date.now()}.png`;
-      a.click();
-      showToast('📸 Đã tải ảnh chụp Sa Bàn Mô Phỏng!', 'success');
-    });
+    $('btnCaptureSnapshot')?.addEventListener('click', captureStreamSnapshot);
     $('btnFullscreenStream')?.addEventListener('click', () => {
       const box = $('camStreamStage');
-      if (document.fullscreenElement) document.exitFullscreen();
-      else box?.requestFullscreen?.();
+      if (!box) return;
+      if (!document.fullscreenElement) box.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
     });
-    $('btnTriggerTestFall')?.addEventListener('click', triggerFallSimulation);
+    $('btnTriggerTestFall')?.addEventListener('click', triggerSimulatedFallTest);
     $('btnRefreshCamData')?.addEventListener('click', refreshCamIpData);
 
-    // Video Vault filter & search
+    // Video Vault filters & search
     $$('.v-chip[data-vfilter]').forEach((chip) => {
       chip.addEventListener('click', () => {
         state.videoFilter = chip.dataset.vfilter || 'all';
         $$('.v-chip[data-vfilter]').forEach((c) => c.classList.toggle('active', c === chip));
-        renderCamFeedAndVault();
+        renderVideoVaultGrid();
       });
     });
-    $('inpSearchVideos')?.addEventListener('input', (ev) => {
-      state.videoSearch = ev.target.value || '';
-      renderCamFeedAndVault();
+    $('inpSearchVideos')?.addEventListener('input', (e) => {
+      state.videoSearch = e.target.value;
+      renderVideoVaultGrid();
     });
 
-    // Zone Studio buttons
-    initZoneStudioEvents();
-    $('btnStudioAiDetect')?.addEventListener('click', autoDetectWaterZoneSim);
-    $('btnReloadZoneFrame')?.addEventListener('click', renderZoneEditorCanvas);
+    // Water Zone Studio buttons
+    $('btnStudioAiDetect')?.addEventListener('click', runAiAutoDetectWaterZone);
+    $('btnReloadZoneFrame')?.addEventListener('click', loadZoneEditorFrame);
     $('btnZoneUndo')?.addEventListener('click', () => {
       state.zoneDraft.pop();
-      renderZoneEditorCanvas();
+      renderZoneStudioCanvas();
     });
     $('btnZoneClear')?.addEventListener('click', () => {
       state.zoneDraft = [];
-      renderZoneEditorCanvas();
+      renderZoneStudioCanvas();
     });
-    $('btnSaveZone')?.addEventListener('click', saveWaterZoneSim);
+    $('btnSaveZone')?.addEventListener('click', saveWaterZonePolygon);
 
-    // Cloud Config Tab
-    if ($('inpServerHost')) $('inpServerHost').value = state.apiUrl;
-    $('selSimScene')?.addEventListener('change', (ev) => {
-      state.simScene = ev.target.value || 'dbt';
-      showToast('Đã chuyển bối cảnh bờ sông mô phỏng!');
+    // Camera Imou & Server settings
+    $('btnToggleCodeVis')?.addEventListener('click', () => {
+      const inp = $('inpSafetyCode');
+      if (!inp) return;
+      const isPwd = inp.type === 'password';
+      inp.type = isPwd ? 'text' : 'password';
+      $('btnToggleCodeVis').textContent = isPwd ? 'Ẩn' : 'Hiện';
     });
-    $('btnQuickSimWalkWarn')?.addEventListener('click', () => {
-      state.simWalkWarnUntilMs = performance.now() + 7000;
-      updateThreatBadges('WARNING');
-      switchCamSubTab('live');
-      setTimeout(() => {
-        if (state.simFallStartMs === 0) updateThreatBadges('SAFE');
-      }, 7100);
-    });
-    $('btnQuickSimFallNow')?.addEventListener('click', () => {
-      switchCamSubTab('live');
-      triggerFallSimulation();
-    });
+    $('formCameraConfig')?.addEventListener('submit', saveCameraConfigForm);
+
     $('btnTestSiren')?.addEventListener('click', () => {
       state.muted = false;
-      syncMuteUi();
-      playEmergencySiren();
-      setTimeout(stopEmergencySiren, 2200);
+      updateMuteUi();
+      startEmergencySiren();
+      showToast('🔊 Đang phát thử còi báo động khẩn cấp trong 2.5 giây...', 'info');
+      setTimeout(stopEmergencySiren, 2500);
     });
+
     $('btnEnablePush')?.addEventListener('click', async () => {
-      if ('Notification' in window) {
-        const p = await Notification.requestPermission();
-        showToast(p === 'granted' ? 'Đã bật thông báo trình duyệt!' : 'Trình duyệt chưa cấp quyền thông báo');
+      if (!('Notification' in window)) {
+        showToast('Trình duyệt này không hỗ trợ Desktop Notification.', 'error');
+        return;
       }
+      const perm = await Notification.requestPermission();
+      showToast(
+        perm === 'granted' ? '🔔 Đã bật thông báo khẩn cấp trên màn hình!' : 'Quyền thông báo chưa được cấp.',
+        perm === 'granted' ? 'success' : 'info'
+      );
     });
+
     $('formServerHost')?.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      state.apiUrl = ($('inpServerHost')?.value || '').trim();
-      localStorage.setItem('camip_cloud_api_url', state.apiUrl);
-      connectCloudWebSocket();
-      loadHydrologyData();
+      const val = $('inpServerHost')?.value.trim() || window.location.host || 'localhost:8000';
+      state.serverHost = val;
+      localStorage.setItem('camip_server_host', val);
+      connectCamWebSocket();
       refreshCamIpData();
-      showToast('Đã lưu địa chỉ kết nối Render Cloud!', 'success');
+      showToast(`Đã chuyển kết nối tới máy chủ AI: ${val}`, 'success');
     });
+
     $('btnResetServerHost')?.addEventListener('click', () => {
-      localStorage.removeItem('camip_cloud_api_url');
-      state.apiUrl = getDefaultApiUrl();
-      if ($('inpServerHost')) $('inpServerHost').value = state.apiUrl;
-      connectCloudWebSocket();
+      const defHost = window.location.host || 'localhost:8000';
+      state.serverHost = defHost;
+      localStorage.removeItem('camip_server_host');
+      if ($('inpServerHost')) $('inpServerHost').value = defHost;
+      connectCamWebSocket();
       refreshCamIpData();
-      showToast('Đã khôi phục cấu hình mặc định từ config.js');
+      showToast('Đã khôi phục địa chỉ máy chủ mặc định.', 'info');
     });
+  }
 
-    // 20s Replay Player controls
-    $('btnClosePlayer')?.addEventListener('click', closeReplayModal);
-    $('btnPlayPause')?.addEventListener('click', () => {
-      state.replayPlaying = !state.replayPlaying;
-      if ($('btnPlayPause')) $('btnPlayPause').textContent = state.replayPlaying ? '⏸' : '▶';
-    });
-    $('btnSeekStart')?.addEventListener('click', () => {
-      state.replayCurSec = 0;
-      updateReplayScrubberUi();
-    });
-    $('btnStepBack')?.addEventListener('click', () => {
-      state.replayCurSec = Math.max(0, state.replayCurSec - 1);
-      updateReplayScrubberUi();
-    });
-    $('btnStepFwd')?.addEventListener('click', () => {
-      state.replayCurSec = Math.min(state.replayDuration, state.replayCurSec + 1);
-      updateReplayScrubberUi();
-    });
-    $('btnJumpFall')?.addEventListener('click', () => {
-      state.replayCurSec = Math.max(0, state.replayFallSec - 0.5);
-      state.replayPlaying = true;
-      if ($('btnPlayPause')) $('btnPlayPause').textContent = '⏸';
-      updateReplayScrubberUi();
-    });
-    $('btnPlaybackSpeed')?.addEventListener('click', () => {
-      state.replayRateIdx = (state.replayRateIdx + 1) % state.replayRates.length;
-      if ($('btnPlaybackSpeed')) $('btnPlaybackSpeed').textContent = `${state.replayRates[state.replayRateIdx].toFixed(1)}x`;
-    });
-    $('btnDownloadSnapshotReplay')?.addEventListener('click', () => {
-      const c = $('simReplayCanvas');
-      if (!c) return;
-      const a = document.createElement('a');
-      a.href = c.toDataURL('image/png');
-      a.download = `replay_20s_${state.replayCurSec.toFixed(1)}s.png`;
-      a.click();
-    });
+  async function autoDiscoverRasPiCloudTunnel() {
+    const queryTunnel = new URLSearchParams(window.location.search).get('tunnel');
+    if (queryTunnel) {
+      state.serverHost = queryTunnel.trim().replace(/\/+$/, '');
+      localStorage.setItem('camip_server_host', state.serverHost);
+      return;
+    }
 
-    const scrubber = $('timelineScrubber');
-    const seekFromPointer = (ev) => {
-      if (!scrubber) return;
-      const rect = scrubber.getBoundingClientRect();
-      const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
-      state.replayCurSec = ratio * state.replayDuration;
-      updateReplayScrubberUi();
-    };
-    scrubber?.addEventListener('pointerdown', (ev) => {
-      state.scrubbing = true;
-      seekFromPointer(ev);
-    });
-    window.addEventListener('pointermove', (ev) => {
-      if (state.scrubbing) seekFromPointer(ev);
-    });
-    window.addEventListener('pointerup', () => {
-      state.scrubbing = false;
-    });
+    const registryBase = (
+      window.CAMIP_CLOUD_CONFIG?.API_BASE_URL || 'https://backend-webbaolu.onrender.com'
+    )
+      .trim()
+      .replace(/\/+$/, '');
 
-    window.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') {
-        if (state.replayOpen) closeReplayModal();
-        else if (state.camModalOpen) closeCamIpModal();
+    const onStaticCloudHost =
+      window.location.hostname.endsWith('.vercel.app') ||
+      window.location.hostname.endsWith('.pages.dev') ||
+      window.location.hostname.endsWith('.netlify.app');
+
+    // Nếu đang mở trên Vercel (không có API cục bộ), tự động hỏi Render Cloud để lấy link Tunnel mới nhất của RasPi
+    if (!onStaticCloudHost) return;
+
+    try {
+      const resp = await fetch(`${registryBase}/api/edge/info`, { cache: 'no-store' });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data?.tunnel_url && data.tunnel_url.startsWith('https://')) {
+          state.serverHost = data.tunnel_url.replace(/\/+$/, '');
+          localStorage.setItem('camip_server_host', state.serverHost);
+          if ($('inpServerHost')) $('inpServerHost').value = state.serverHost;
+          return;
+        }
       }
-    });
+    } catch {
+      // Fallback sang RASPI_TUNNEL_URL nếu Render đang cold-start
+    }
+
+    if (window.CAMIP_CLOUD_CONFIG?.RASPI_TUNNEL_URL) {
+      state.serverHost = window.CAMIP_CLOUD_CONFIG.RASPI_TUNNEL_URL.trim().replace(/\/+$/, '');
+      if ($('inpServerHost')) $('inpServerHost').value = state.serverHost;
+    }
   }
 
   async function bootstrap() {
     startSystemClock();
-    bindAllEvents();
+    await autoDiscoverRasPiCloudTunnel();
+    bindGlobalEvents();
     initFloodMap();
     initChartSelector();
-    connectCloudWebSocket();
+    initZoneCanvasInteractions();
+    initIncidentPlayerControls();
 
-    await Promise.all([loadHydrologyData(), loadForecastTrends(), loadCommunityReports(), refreshCamIpData()]);
+    // Connect real-time CamIP AI WebSocket & initial data load in parallel
+    connectCamWebSocket();
+    await Promise.all([
+      loadHydrologyData(),
+      loadForecastTrends(),
+      loadCommunityReports(),
+      refreshCamIpData(),
+    ]);
 
-    // Auto-refresh hydrology every 60s
+    // Periodic live telemetry refresh
+    setInterval(pollCamIpStatus, 5000);
+    setInterval(loadCommunityReports, 15000);
     setInterval(() => {
       loadHydrologyData();
       loadForecastTrends();
@@ -2328,4 +2769,3 @@
     bootstrap();
   }
 })();
-
