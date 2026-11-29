@@ -1569,11 +1569,14 @@
       }
 
       const camConnected = Boolean(status.is_camera_connected ?? status.camera_connected);
-      const fps = Number(status.camera_info?.fps || status.fps || (camConnected ? 28 : 0)).toFixed(0);
+      const rawFps = Number(status.capture_fps || status.camera_info?.fps || status.fps || (camConnected ? 20 : 0));
+      const fps = Math.max(1, Math.round(rawFps));
+      const tempSuffix = status.cpu_temp_c ? ` • Pi ${Number(status.cpu_temp_c).toFixed(0)}°C` : '';
+      const threat = status.threat_level || 'SAFE';
 
       if ($('camipDot')) $('camipDot').className = camConnected ? 'led ok' : 'led warn';
       if ($('camipStatusTxt')) {
-        $('camipStatusTxt').textContent = camConnected ? `Trực tuyến (${fps} FPS)` : 'Server OK (Chờ RTSP)';
+        $('camipStatusTxt').textContent = camConnected ? `RasPi Live (${fps} FPS)` : 'Server OK (Chờ Camera)';
       }
       if ($('topCamDot')) {
         $('topCamDot').style.background = camConnected ? '#4ADE80' : '#FBBF24';
@@ -1581,12 +1584,24 @@
 
       if ($('camipModalOnlineBadge')) {
         $('camipModalOnlineBadge').className = `conn-pill ${camConnected ? 'online' : 'offline'}`;
-        $('camipModalOnlineBadge').textContent = camConnected ? `ONLINE • ${fps} FPS` : 'SERVER ONLINE • STANDBY';
+        $('camipModalOnlineBadge').textContent = camConnected ? `RASPI LIVE • ${fps} FPS${tempSuffix}` : 'SERVER ONLINE • STANDBY';
+      }
+      if ($('camipModalThreatBadge') && !state.sirenActive) {
+        if (threat === 'CRITICAL') {
+          $('camipModalThreatBadge').className = 'threat-tag critical';
+          $('camipModalThreatBadge').textContent = 'NGUY HIỂM: RƠI NƯỚC';
+        } else if (threat === 'WARNING') {
+          $('camipModalThreatBadge').className = 'threat-tag warn';
+          $('camipModalThreatBadge').textContent = 'SÁT MÉP NƯỚC';
+        } else {
+          $('camipModalThreatBadge').className = 'threat-tag safe';
+          $('camipModalThreatBadge').textContent = 'AN TOÀN';
+        }
       }
       if ($('hudFpsBadge')) {
         $('hudFpsBadge').textContent = camConnected
-          ? `LIVE AI • ~${fps} FPS • Mức đe dọa: ${status.threat_level || 'SAFE'}`
-          : 'SERVER AI SẴN SÀNG • CHỜ TÍN HIỆU CAMERA IMOU';
+          ? `RASPI CSI • ${fps} FPS${tempSuffix} • Mức đe dọa: ${threat}`
+          : 'SERVER RASPI AI SẴN SÀNG • CHỜ TÍN HIỆU CAMERA';
       }
       if ($('hudZoneInfo')) {
         $('hudZoneInfo').textContent = `Vùng nước AI: ${state.waterZone.length} đỉnh`;
@@ -2599,6 +2614,23 @@
       await runAiAutoDetectWaterZone();
     });
     $('btnCamGoZoneTab')?.addEventListener('click', () => switchCamSubTab('zone'));
+    $('btnFlipCamera180')?.addEventListener('click', async () => {
+      const curFlip = Boolean(state.camStatus?.camera_diagnostics?.vflip);
+      const nextFlip = !curFlip;
+      try {
+        await camFetchJson('/api/config/camera', {
+          method: 'POST',
+          body: JSON.stringify({ hflip: nextFlip, vflip: nextFlip }),
+        });
+        await pollCamIpStatus();
+        showToast(
+          nextFlip ? '🔄 Đã xoay xuôi khung hình Camera 180°!' : '🔄 Đã trả khung hình Camera về chiều gốc!',
+          'success'
+        );
+      } catch (e) {
+        showToast(`Không đổi được chiều camera: ${e.message}`, 'error');
+      }
+    });
     $('btnToggleZoneSvg')?.addEventListener('click', () => {
       state.showVectorOverlay = !state.showVectorOverlay;
       if ($('btnToggleZoneSvg')) {

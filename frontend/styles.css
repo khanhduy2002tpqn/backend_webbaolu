@@ -1645,6 +1645,7 @@ button, input, select, textarea {
 .cam-feed-scroll {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   margin-top: 10px;
   display: flex;
   flex-direction: column;
@@ -1657,25 +1658,30 @@ button, input, select, textarea {
   border-radius: 8px;
   padding: 10px;
   cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .cam-feed-card:hover { border-color: var(--cyan); }
 
 .cam-feed-top {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-size: 12px;
   font-weight: 600;
+  min-width: 0;
+  margin-bottom: 8px;
 }
 
 .cam-feed-thumb {
-  width: 100%;
-  height: 92px;
+  width: 92px;
+  height: 60px;
+  flex-shrink: 0;
   object-fit: cover;
   border-radius: 6px;
-  margin-top: 8px;
+  margin-top: 0;
 }
 
 /* Video Vault */

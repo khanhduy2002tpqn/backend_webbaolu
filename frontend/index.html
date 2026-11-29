@@ -1,10 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#F4F6F9" />
-  <title>Hydro &amp; CamIP â€” Vu Gia â€¢ Thu Bá»“n â€¢ Äiá»‡n BÃ n TÃ¢y</title>
+  <title>Hydro &amp; CamIP — Vu Gia • Thu Bồn • Điện Bàn Tây</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -25,19 +25,19 @@
         </div>
         <div>
           <span class="brand-title">Hydro &amp; CamIP</span>
-          <span class="brand-sub">Vu Gia â€“ Thu Bá»“n</span>
+          <span class="brand-sub">Vu Gia – Thu Bồn</span>
         </div>
       </div>
 
-      <div class="nav-group-label">GiÃ¡m sÃ¡t thá»§y vÄƒn</div>
-      <nav class="sidebar-nav" aria-label="Äiá»u hÆ°á»›ng chÃ­nh">
+      <div class="nav-group-label">Giám sát thủy văn</div>
+      <nav class="sidebar-nav" aria-label="Điều hướng chính">
         <button type="button" class="nav-btn active" data-page="overview">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
             <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
             <line x1="8" y1="2" x2="8" y2="18" />
             <line x1="16" y1="6" x2="16" y2="22" />
           </svg>
-          <span>Báº£n Ä‘á»“ &amp; Tráº¡m Ä‘o</span>
+          <span>Bản đồ &amp; Trạm đo</span>
           <span id="sideHydroBadge" class="nav-count">13</span>
         </button>
 
@@ -45,43 +45,43 @@
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
           </svg>
-          <span>Biá»ƒu Ä‘á»“ &amp; Dá»± bÃ¡o</span>
+          <span>Biểu đồ &amp; Dự báo</span>
         </button>
 
         <button type="button" class="nav-btn" data-page="community">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
-          <span>Tin cá»™ng Ä‘á»“ng</span>
+          <span>Tin cộng đồng</span>
           <span id="sideCommCount" class="nav-count">0</span>
         </button>
 
-        <div class="nav-group-label">Camera giÃ¡m sÃ¡t</div>
+        <div class="nav-group-label">Camera giám sát</div>
 
         <button type="button" id="btnSidebarOpenCamIp" class="nav-btn camip-highlight">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M23 7l-7 5 7 5V7z" />
             <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
           </svg>
-          <span>Tráº¡m CamIP</span>
+          <span>Trạm CamIP</span>
           <span id="sideCamIpBadge" class="pill-ai">LIVE</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <div class="source-pills">
-          <a href="https://pctt.danang.gov.vn/so-lieu/thuy-%C4%91ien/a-vuong-sb4-%C4%91m4-st2" target="_blank" rel="noreferrer">Thá»§y Ä‘iá»‡n â†—</a>
-          <a href="https://vndms.gov.vn/" target="_blank" rel="noreferrer">VNDMS â†—</a>
+          <a href="https://pctt.danang.gov.vn/so-lieu/thuy-%C4%91ien/a-vuong-sb4-%C4%91m4-st2" target="_blank" rel="noreferrer">Thủy điện ↗</a>
+          <a href="https://vndms.gov.vn/" target="_blank" rel="noreferrer">VNDMS ↗</a>
         </div>
 
         <div class="health-box">
           <div class="health-row">
             <span id="hydroDot" class="led ok"></span>
-            <span>Thá»§y vÄƒn: <strong id="hydroUpdatedTxt">--:--</strong></span>
+            <span>Thủy văn: <strong id="hydroUpdatedTxt">--:--</strong></span>
           </div>
           <div class="health-row">
             <span id="camipDot" class="led offline"></span>
-            <span>Camera: <strong id="camipStatusTxt">Äang káº¿t ná»‘i</strong></span>
+            <span>Camera: <strong id="camipStatusTxt">Đang kết nối</strong></span>
           </div>
         </div>
       </div>
@@ -101,23 +101,23 @@
             </svg>
           </button>
           <div>
-            <h1 id="pageHeading">Tá»•ng quan lÆ°u vá»±c</h1>
-            <p id="pageSubheading">Vu Gia â€“ Thu Bá»“n â€¢ Äiá»‡n BÃ n TÃ¢y</p>
+            <h1 id="pageHeading">Tổng quan lưu vực</h1>
+            <p id="pageSubheading">Vu Gia – Thu Bồn • Điện Bàn Tây</p>
           </div>
         </div>
 
         <div class="topbar-right">
           <div class="clock-pill mono" id="systemClock">--:--:--</div>
 
-          <button type="button" id="btnRefreshAll" class="btn-top-ghost" title="LÃ m má»›i dá»¯ liá»‡u">
+          <button type="button" id="btnRefreshAll" class="btn-top-ghost" title="Làm mới dữ liệu">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
               <polyline points="23 4 23 10 17 10" />
               <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
             </svg>
-            <span id="txtRefreshBtn">LÃ m má»›i</span>
+            <span id="txtRefreshBtn">Làm mới</span>
           </button>
 
-          <button type="button" id="btnToggleMute" class="icon-btn" title="Báº­t/Táº¯t Ã¢m thanh cáº£nh bÃ¡o">
+          <button type="button" id="btnToggleMute" class="icon-btn" title="Bật/Tắt âm thanh cảnh báo">
             <svg id="iconSoundOn" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
@@ -132,7 +132,7 @@
 
           <button type="button" id="btnTopOpenCamIp" class="btn-top-camip">
             <span class="cam-live-dot" id="topCamDot"></span>
-            <span class="top-cam-label-full">CamIP Äiá»‡n BÃ n TÃ¢y</span>
+            <span class="top-cam-label-full">CamIP Điện Bàn Tây</span>
             <span class="top-cam-label-short">CamIP</span>
           </button>
         </div>
@@ -150,15 +150,15 @@
           </div>
           <div>
             <div class="emg-title-line">
-              <strong id="emgTitle">Cáº¢NH BÃO: PHÃT HIá»†N NGÆ¯á»œI RÆ I XUá»NG NÆ¯á»šC</strong>
+              <strong id="emgTitle">CẢNH BÁO: PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC</strong>
               <span id="emgMetaBadge" class="mono">98%</span>
             </div>
-            <p id="emgMessage">Tráº¡m Äiá»‡n BÃ n TÃ¢y Ä‘ang ghi video sá»± cá»‘ 20 giÃ¢y.</p>
+            <p id="emgMessage">Trạm Điện Bàn Tây đang ghi video sự cố 20 giây.</p>
           </div>
         </div>
         <div class="emg-right">
           <button type="button" id="btnEmgOpenCamIp" class="btn-emg-open">Xem Camera &amp; Video 20s</button>
-          <button type="button" id="btnDismissAlarm" class="btn-emg-mute">Táº¯t cÃ²i</button>
+          <button type="button" id="btnDismissAlarm" class="btn-emg-mute">Tắt còi</button>
         </div>
       </section>
 
@@ -172,9 +172,9 @@
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
               </div>
               <div class="kpi-copy">
-                <span>LÆ°u vá»±c</span>
-                <strong id="kpiBasinTitle">Äang táº£i...</strong>
-                <small id="kpiBasinSub">Trá»±c tuyáº¿n</small>
+                <span>Lưu vực</span>
+                <strong id="kpiBasinTitle">Đang tải...</strong>
+                <small id="kpiBasinSub">Trực tuyến</small>
               </div>
             </div>
 
@@ -183,9 +183,9 @@
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               </div>
               <div class="kpi-copy">
-                <span>Há»“ thá»§y Ä‘iá»‡n</span>
-                <strong id="kpiReservoirCount" class="mono">0/4 há»“</strong>
-                <small id="kpiTotalDischarge">Tá»•ng xáº£: -- mÂ³/s</small>
+                <span>Hồ thủy điện</span>
+                <strong id="kpiReservoirCount" class="mono">0/4 hồ</strong>
+                <small id="kpiTotalDischarge">Tổng xả: -- m³/s</small>
               </div>
             </div>
 
@@ -194,9 +194,9 @@
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
               </div>
               <div class="kpi-copy">
-                <span>Tráº¡m quan tráº¯c</span>
-                <strong id="kpiStationCount" class="mono">0/9 tráº¡m</strong>
-                <small id="kpiAlertCount">0 tráº¡m vÆ°á»£t bÃ¡o Ä‘á»™ng</small>
+                <span>Trạm quan trắc</span>
+                <strong id="kpiStationCount" class="mono">0/9 trạm</strong>
+                <small id="kpiAlertCount">0 trạm vượt báo động</small>
               </div>
             </div>
 
@@ -205,17 +205,17 @@
                 <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
               </div>
               <div class="kpi-copy">
-                <span>Camera giÃ¡m sÃ¡t</span>
-                <strong id="kpiCamStatus">AN TOÃ€N</strong>
-                <small id="kpiCamVideos">Má»Ÿ trá»±c tiáº¿p &amp; Video 20s â†’</small>
+                <span>Camera giám sát</span>
+                <strong id="kpiCamStatus">AN TOÀN</strong>
+                <small id="kpiCamVideos">Mở trực tiếp &amp; Video 20s →</small>
               </div>
             </div>
           </div>
 
           <div class="overview-toolbar">
             <div class="view-switch" role="tablist">
-              <button type="button" class="view-switch-btn active" data-ov="map">Báº£n Ä‘á»“</button>
-              <button type="button" class="view-switch-btn" data-ov="list">Sá»‘ liá»‡u tráº¡m (13)</button>
+              <button type="button" class="view-switch-btn active" data-ov="map">Bản đồ</button>
+              <button type="button" class="view-switch-btn" data-ov="list">Số liệu trạm (13)</button>
             </div>
           </div>
 
@@ -223,25 +223,25 @@
           <div id="ovPanelMap" class="glass-card map-command-card">
             <div class="card-header map-header">
               <div>
-                <h2>Báº£n Ä‘á»“ quan tráº¯c</h2>
+                <h2>Bản đồ quan trắc</h2>
               </div>
 
               <div class="map-controls-bar">
                 <div class="map-layer-filters">
-                  <button type="button" class="map-chip active" data-layer="all">Táº¥t cáº£</button>
+                  <button type="button" class="map-chip active" data-layer="all">Tất cả</button>
                   <button type="button" class="map-chip cam-chip" data-layer="camip">Camera (<span id="cntCamMarkers">2</span>)</button>
-                  <button type="button" class="map-chip" data-layer="reservoir">Thá»§y Ä‘iá»‡n (4)</button>
-                  <button type="button" class="map-chip" data-layer="station">Tráº¡m sÃ´ng (9)</button>
+                  <button type="button" class="map-chip" data-layer="reservoir">Thủy điện (4)</button>
+                  <button type="button" class="map-chip" data-layer="station">Trạm sông (9)</button>
                 </div>
 
-                <select id="selMapBaseLayer" class="dark-select" aria-label="Cháº¿ Ä‘á»™ báº£n Ä‘á»“">
-                  <option value="google_hybrid" selected>Vá»‡ tinh</option>
-                  <option value="google_road">ÄÆ°á»ng phá»‘</option>
-                  <option value="google_terrain">Äá»‹a hÃ¬nh</option>
-                  <option value="dark_command">Ná»n tá»‘i</option>
+                <select id="selMapBaseLayer" class="dark-select" aria-label="Chế độ bản đồ">
+                  <option value="google_hybrid" selected>Vệ tinh</option>
+                  <option value="google_road">Đường phố</option>
+                  <option value="google_terrain">Địa hình</option>
+                  <option value="dark_command">Nền tối</option>
                 </select>
 
-                <button type="button" id="btnFlyToCamIp" class="btn-fly-camip">Äá»‹nh vá»‹ Camera</button>
+                <button type="button" id="btnFlyToCamIp" class="btn-fly-camip">Định vị Camera</button>
               </div>
             </div>
 
@@ -249,9 +249,9 @@
               <div id="floodMap" class="flood-map"></div>
               <div class="map-floating-legend">
                 <div class="legend-item"><span class="lg-dot cam"></span> Camera</div>
-                <div class="legend-item"><span class="lg-dot res"></span> Há»“ thá»§y Ä‘iá»‡n</div>
-                <div class="legend-item"><span class="lg-dot safe"></span> Tráº¡m an toÃ n</div>
-                <div class="legend-item"><span class="lg-dot alert"></span> VÆ°á»£t bÃ¡o Ä‘á»™ng</div>
+                <div class="legend-item"><span class="lg-dot res"></span> Hồ thủy điện</div>
+                <div class="legend-item"><span class="lg-dot safe"></span> Trạm an toàn</div>
+                <div class="legend-item"><span class="lg-dot alert"></span> Vượt báo động</div>
               </div>
             </div>
           </div>
@@ -259,15 +259,15 @@
           <!-- STATIONS LIST VIEW (HIDDEN BY DEFAULT UNTIL TOGGLED) -->
           <div id="ovPanelList" class="hidden">
             <div class="section-title-bar" style="margin-top:0">
-              <h3>Há»“ thá»§y Ä‘iá»‡n (4)</h3>
-              <span class="hint-text">Má»±c nÆ°á»›c &amp; lÆ°u lÆ°á»£ng xáº£ (mÂ³/s)</span>
+              <h3>Hồ thủy điện (4)</h3>
+              <span class="hint-text">Mực nước &amp; lưu lượng xả (m³/s)</span>
             </div>
             <div id="overviewReservoirGrid" class="reservoir-grid"></div>
 
             <div class="section-title-bar">
-              <h3>Tráº¡m Ä‘o má»±c nÆ°á»›c (9)</h3>
+              <h3>Trạm đo mực nước (9)</h3>
               <div class="search-box-sm">
-                <input type="search" id="inpStationSearchOverview" placeholder="TÃ¬m tráº¡m hoáº·c sÃ´ng..." />
+                <input type="search" id="inpStationSearchOverview" placeholder="Tìm trạm hoặc sông..." />
               </div>
             </div>
             <div id="overviewStationGrid" class="station-grid"></div>
@@ -279,19 +279,19 @@
           <div class="glass-card padded-card">
             <div class="card-header">
               <div>
-                <h2>Biá»ƒu Ä‘á»“ má»±c nÆ°á»›c</h2>
-                <p class="card-sub">Chá»n cÃ¡c tráº¡m bÃªn dÆ°á»›i Ä‘á»ƒ so sÃ¡nh</p>
+                <h2>Biểu đồ mực nước</h2>
+                <p class="card-sub">Chọn các trạm bên dưới để so sánh</p>
               </div>
 
               <select id="selChartPeriod" class="dark-select">
-                <option value="3">3 giá» qua</option>
-                <option value="6">6 giá» qua</option>
-                <option value="12">12 giá» qua</option>
-                <option value="24" selected>24 giá» qua</option>
-                <option value="168">7 ngÃ y qua</option>
-                <option value="336">14 ngÃ y qua</option>
-                <option value="720">30 ngÃ y qua</option>
-                <option value="8760">1 nÄƒm qua</option>
+                <option value="3">3 giờ qua</option>
+                <option value="6">6 giờ qua</option>
+                <option value="12">12 giờ qua</option>
+                <option value="24" selected>24 giờ qua</option>
+                <option value="168">7 ngày qua</option>
+                <option value="336">14 ngày qua</option>
+                <option value="720">30 ngày qua</option>
+                <option value="8760">1 năm qua</option>
               </select>
             </div>
 
@@ -299,20 +299,20 @@
 
             <div class="chart-stage">
               <canvas id="hydroHistoryChart"></canvas>
-              <div id="chartEmptyNotice" class="chart-empty hidden">ChÆ°a cÃ³ dá»¯ liá»‡u trong khoáº£ng thá»i gian nÃ y.</div>
+              <div id="chartEmptyNotice" class="chart-empty hidden">Chưa có dữ liệu trong khoảng thời gian này.</div>
             </div>
           </div>
 
           <div class="glass-card padded-card" style="margin-top:16px">
             <div class="card-header">
               <div>
-                <h2>Dá»± bÃ¡o xu tháº¿ 2â€“3 giá» tá»›i</h2>
-                <p class="card-sub">Æ¯á»›c tÃ­nh tá»« tá»‘c Ä‘á»™ biáº¿n thiÃªn 4 giá» gáº§n nháº¥t</p>
+                <h2>Dự báo xu thế 2–3 giờ tới</h2>
+                <p class="card-sub">Ước tính từ tốc độ biến thiên 4 giờ gần nhất</p>
               </div>
             </div>
 
             <div id="forecastCardsGrid" class="forecast-grid">
-              <div class="empty-msg">Äang tÃ­nh toÃ¡n...</div>
+              <div class="empty-msg">Đang tính toán...</div>
             </div>
           </div>
         </section>
@@ -321,32 +321,32 @@
         <section class="page-view" id="page-community">
           <div class="community-layout">
             <form id="formCommunityReport" class="glass-card padded-card comm-form-card">
-              <h2 style="margin:0 0 4px;font-size:16px">Gá»­i tin ngáº­p lá»¥t</h2>
-              <p class="card-sub" style="margin-bottom:14px">Chia sáº» tÃ¬nh hÃ¬nh thá»±c táº¿ táº¡i khu vá»±c cá»§a báº¡n</p>
+              <h2 style="margin:0 0 4px;font-size:16px">Gửi tin ngập lụt</h2>
+              <p class="card-sub" style="margin-bottom:14px">Chia sẻ tình hình thực tế tại khu vực của bạn</p>
 
               <label class="field">
-                <span>TÃªn &amp; Khu vá»±c</span>
-                <input type="text" id="inpCommName" placeholder="VD: Anh Nam - Äiá»‡n BÃ n TÃ¢y" required />
+                <span>Tên &amp; Khu vực</span>
+                <input type="text" id="inpCommName" placeholder="VD: Anh Nam - Điện Bàn Tây" required />
               </label>
 
               <label class="field">
-                <span>Ná»™i dung</span>
-                <textarea id="inpCommContent" rows="4" placeholder="MÃ´ táº£ má»©c ngáº­p, tÃ¬nh tráº¡ng giao thÃ´ng..." required></textarea>
+                <span>Nội dung</span>
+                <textarea id="inpCommContent" rows="4" placeholder="Mô tả mức ngập, tình trạng giao thông..." required></textarea>
               </label>
 
-              <button type="submit" id="btnSubmitComm" class="btn-primary-full">Gá»­i bÃ¡o cÃ¡o</button>
+              <button type="submit" id="btnSubmitComm" class="btn-primary-full">Gửi báo cáo</button>
             </form>
 
             <div class="glass-card padded-card comm-feed-card">
               <div class="card-header" style="margin-bottom:12px">
                 <div>
-                  <h3>Báº£ng tin cá»™ng Ä‘á»“ng</h3>
+                  <h3>Bảng tin cộng đồng</h3>
                 </div>
-                <button type="button" id="btnRefreshComm" class="btn-top-ghost">Táº£i láº¡i</button>
+                <button type="button" id="btnRefreshComm" class="btn-top-ghost">Tải lại</button>
               </div>
 
               <div id="communityFeedList" class="comm-feed-list">
-                <div class="empty-msg">Äang táº£i...</div>
+                <div class="empty-msg">Đang tải...</div>
               </div>
             </div>
           </div>
@@ -368,23 +368,23 @@
           </div>
           <div>
             <div class="camip-title-row">
-              <h2 id="camipModalStationName">Tráº¡m CamIP â€” Äiá»‡n BÃ n TÃ¢y</h2>
+              <h2 id="camipModalStationName">Trạm CamIP — Điện Bàn Tây</h2>
               <span id="camipModalOnlineBadge" class="conn-pill offline">CONNECTING</span>
-              <span id="camipModalThreatBadge" class="threat-tag safe">AN TOÃ€N</span>
+              <span id="camipModalThreatBadge" class="threat-tag safe">AN TOÀN</span>
             </div>
-            <p id="camipModalLocationMeta" class="mono">15.8625Â°N, 108.1965Â°E</p>
+            <p id="camipModalLocationMeta" class="mono">15.8625°N, 108.1965°E</p>
           </div>
         </div>
 
         <div class="camip-win-tabs" role="tablist">
-          <button type="button" class="cam-tab active" data-camtab="live">Trá»±c tiáº¿p</button>
+          <button type="button" class="cam-tab active" data-camtab="live">Trực tiếp</button>
           <button type="button" class="cam-tab" data-camtab="videos">Video 20s (<span id="camTabVidCount">0</span>)</button>
-          <button type="button" class="cam-tab" data-camtab="zone">VÃ¹ng nÆ°á»›c</button>
-          <button type="button" class="cam-tab" data-camtab="alerts">Nháº­t kÃ½</button>
-          <button type="button" class="cam-tab" data-camtab="config">CÃ i Ä‘áº·t</button>
+          <button type="button" class="cam-tab" data-camtab="zone">Vùng nước</button>
+          <button type="button" class="cam-tab" data-camtab="alerts">Nhật ký</button>
+          <button type="button" class="cam-tab" data-camtab="config">Cài đặt</button>
         </div>
 
-        <button type="button" id="btnCloseCamIpModal" class="win-close-btn" title="ÄÃ³ng (Esc)">âœ•</button>
+        <button type="button" id="btnCloseCamIpModal" class="win-close-btn" title="Đóng (Esc)">✕</button>
       </header>
 
       <div class="camip-win-body">
@@ -393,46 +393,47 @@
           <div class="cam-live-grid">
             <div class="cam-stage-col">
               <div class="cam-video-box" id="camStreamStage">
-                <img id="liveStreamImg" class="live-stream-img" alt="Luá»“ng camera trá»±c tiáº¿p" />
+                <img id="liveStreamImg" class="live-stream-img" alt="Luồng camera trực tiếp" />
                 <svg id="liveZoneOverlay" class="live-zone-svg hidden" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
 
                 <div id="streamPlaceholder" class="stream-placeholder">
                   <div class="spinner"></div>
-                  <h4>Äang káº¿t ná»‘i luá»“ng camera...</h4>
-                  <p>Kiá»ƒm tra mÃ¡y chá»§ Python cá»•ng 8000</p>
-                  <button type="button" id="btnRetryStream" class="btn-top-ghost">Káº¿t ná»‘i láº¡i</button>
+                  <h4>Đang kết nối luồng camera...</h4>
+                  <p>Kiểm tra máy chủ Python cổng 8000</p>
+                  <button type="button" id="btnRetryStream" class="btn-top-ghost">Kết nối lại</button>
                 </div>
 
-                <div class="cam-hud-tl mono" id="hudFpsBadge">LIVE â€¢ -- FPS</div>
+                <div class="cam-hud-tl mono" id="hudFpsBadge">LIVE • -- FPS</div>
                 <div class="cam-hud-bottom">
-                  <span>Bá»™ Ä‘á»‡m ghi hÃ¬nh: <strong>10s trÆ°á»›c + 10s sau</strong></span>
-                  <span id="hudZoneInfo" class="mono">VÃ¹ng nÆ°á»›c: -- Ä‘á»‰nh</span>
+                  <span>Bộ đệm ghi hình: <strong>10s trước + 10s sau</strong></span>
+                  <span id="hudZoneInfo" class="mono">Vùng nước: -- đỉnh</span>
                 </div>
               </div>
 
               <div class="cam-quick-actions">
-                <button type="button" id="btnCamAiAutoScan" class="cam-act-btn ai">Tá»± nháº­n diá»‡n vÃ¹ng nÆ°á»›c</button>
-                <button type="button" id="btnCamGoZoneTab" class="cam-act-btn primary">Váº½ vÃ¹ng nÆ°á»›c</button>
-                <button type="button" id="btnToggleZoneSvg" class="cam-act-btn">Hiá»‡n viá»n vÃ¹ng</button>
-                <button type="button" id="btnCaptureSnapshot" class="cam-act-btn">Chá»¥p áº£nh</button>
-                <button type="button" id="btnFullscreenStream" class="cam-act-btn">ToÃ n mÃ n hÃ¬nh</button>
-                <button type="button" id="btnTriggerTestFall" class="cam-act-btn danger">Kiá»ƒm tra sá»± cá»‘ (20s)</button>
+                <button type="button" id="btnCamAiAutoScan" class="cam-act-btn ai">Tự nhận diện vùng nước</button>
+                <button type="button" id="btnCamGoZoneTab" class="cam-act-btn primary">Vẽ vùng nước</button>
+                <button type="button" id="btnFlipCamera180" class="cam-act-btn">Xoay Camera 180°</button>
+                <button type="button" id="btnToggleZoneSvg" class="cam-act-btn">Hiện viền vùng</button>
+                <button type="button" id="btnCaptureSnapshot" class="cam-act-btn">Chụp ảnh</button>
+                <button type="button" id="btnFullscreenStream" class="cam-act-btn">Toàn màn hình</button>
+                <button type="button" id="btnTriggerTestFall" class="cam-act-btn danger">Kiểm tra sự cố (20s)</button>
               </div>
             </div>
 
             <div class="cam-dock-col">
               <div class="cam-dock-head">
                 <div>
-                  <h3>Sá»± cá»‘ gáº§n Ä‘Ã¢y</h3>
-                  <p>Chá»n Ä‘á»ƒ xem láº¡i video 20s</p>
+                  <h3>Sự cố gần đây</h3>
+                  <p>Chọn để xem lại video 20s</p>
                 </div>
-                <button type="button" id="btnRefreshCamData" class="btn-top-ghost">LÃ m má»›i</button>
+                <button type="button" id="btnRefreshCamData" class="btn-top-ghost">Làm mới</button>
               </div>
 
               <div id="camRecordingNotice" class="cam-rec-banner hidden">
                 <div class="cam-rec-row">
                   <span class="spinner-xs"></span>
-                  <span id="camRecText">Äang ghi 10s sau sá»± cá»‘...</span>
+                  <span id="camRecText">Đang ghi 10s sau sự cố...</span>
                   <strong id="camRecPct" class="mono">0%</strong>
                 </div>
                 <div class="cam-rec-bar"><div id="camRecFill"></div></div>
@@ -447,11 +448,11 @@
         <div class="cam-subview" id="camview-videos">
           <div class="cam-vault-toolbar">
             <div class="filter-pills">
-              <button type="button" class="v-chip active" data-vfilter="all">Táº¥t cáº£ (<span id="cntAllVids">0</span>)</button>
-              <button type="button" class="v-chip" data-vfilter="real">Sá»± cá»‘ (<span id="cntRealVids">0</span>)</button>
-              <button type="button" class="v-chip" data-vfilter="test">Thá»­ nghiá»‡m (<span id="cntTestVids">0</span>)</button>
+              <button type="button" class="v-chip active" data-vfilter="all">Tất cả (<span id="cntAllVids">0</span>)</button>
+              <button type="button" class="v-chip" data-vfilter="real">Sự cố (<span id="cntRealVids">0</span>)</button>
+              <button type="button" class="v-chip" data-vfilter="test">Thử nghiệm (<span id="cntTestVids">0</span>)</button>
             </div>
-            <input type="search" id="inpSearchVideos" class="dark-input-sm" placeholder="TÃ¬m theo tÃªn hoáº·c ngÃ y giá»..." />
+            <input type="search" id="inpSearchVideos" class="dark-input-sm" placeholder="Tìm theo tên hoặc ngày giờ..." />
           </div>
           <div id="videoVaultGrid" class="cam-vault-grid"></div>
         </div>
@@ -463,21 +464,21 @@
               <div class="zone-canvas-box">
                 <canvas id="waterZoneCanvas" width="960" height="540"></canvas>
                 <div id="zoneScanOverlay" class="zone-scan-laser hidden">
-                  <span>Äang quÃ©t máº·t nÆ°á»›c...</span>
+                  <span>Đang quét mặt nước...</span>
                 </div>
                 <div id="zoneCursorReadout" class="zone-coord-tag mono">X: --% | Y: --%</div>
               </div>
               <div class="cam-quick-actions" style="margin-top:12px">
-                <button type="button" id="btnStudioAiDetect" class="cam-act-btn ai">Tá»± quÃ©t máº·t nÆ°á»›c</button>
-                <button type="button" id="btnReloadZoneFrame" class="cam-act-btn">Láº¥y áº£nh má»›i</button>
-                <button type="button" id="btnZoneUndo" class="cam-act-btn">HoÃ n tÃ¡c</button>
-                <button type="button" id="btnZoneClear" class="cam-act-btn danger">XÃ³a háº¿t</button>
-                <button type="button" id="btnSaveZone" class="cam-act-btn primary" style="margin-left:auto">LÆ°u vÃ¹ng nÆ°á»›c</button>
+                <button type="button" id="btnStudioAiDetect" class="cam-act-btn ai">Tự quét mặt nước</button>
+                <button type="button" id="btnReloadZoneFrame" class="cam-act-btn">Lấy ảnh mới</button>
+                <button type="button" id="btnZoneUndo" class="cam-act-btn">Hoàn tác</button>
+                <button type="button" id="btnZoneClear" class="cam-act-btn danger">Xóa hết</button>
+                <button type="button" id="btnSaveZone" class="cam-act-btn primary" style="margin-left:auto">Lưu vùng nước</button>
               </div>
             </div>
             <div class="cam-zone-side">
-              <h3>CÃ¡c Ä‘á»‰nh Ä‘a giÃ¡c</h3>
-              <p class="card-sub">Nháº¥n lÃªn áº£nh Ä‘á»ƒ thÃªm Ä‘iá»ƒm, kÃ©o Ä‘iá»ƒm Ä‘á»ƒ chá»‰nh ranh giá»›i.</p>
+              <h3>Các đỉnh đa giác</h3>
+              <p class="card-sub">Nhấn lên ảnh để thêm điểm, kéo điểm để chỉnh ranh giới.</p>
               <div id="zoneVerticesList" class="vertices-scroll mono"></div>
             </div>
           </div>
@@ -489,11 +490,11 @@
             <table class="cam-table">
               <thead>
                 <tr>
-                  <th>áº¢nh</th>
-                  <th>Loáº¡i</th>
-                  <th>Chi tiáº¿t</th>
-                  <th>Äá»™ tin cáº­y</th>
-                  <th>Thá»i gian</th>
+                  <th>Ảnh</th>
+                  <th>Loại</th>
+                  <th>Chi tiết</th>
+                  <th>Độ tin cậy</th>
+                  <th>Thời gian</th>
                   <th>Video</th>
                 </tr>
               </thead>
@@ -506,50 +507,50 @@
         <div class="cam-subview" id="camview-config">
           <div class="cam-settings-grid">
             <form id="formCameraConfig" class="glass-subcard">
-              <h3>Cáº¥u hÃ¬nh Camera RTSP</h3>
-              <p class="card-sub" style="margin-bottom:12px">Nháº­p IP ná»™i bá»™ vÃ  Safety Code cá»§a camera</p>
+              <h3>Cấu hình Camera RTSP</h3>
+              <p class="card-sub" style="margin-bottom:12px">Nhập IP nội bộ và Safety Code của camera</p>
               <label class="field">
-                <span>Äá»‹a chá»‰ IP Camera</span>
+                <span>Địa chỉ IP Camera</span>
                 <input type="text" id="inpCamIp" placeholder="VD: 192.168.1.78" required />
               </label>
               <label class="field">
                 <span>Safety Code</span>
                 <div class="pwd-row">
                   <input type="password" id="inpSafetyCode" placeholder="VD: L25E391A" required />
-                  <button type="button" id="btnToggleCodeVis" class="btn-top-ghost">Hiá»‡n</button>
+                  <button type="button" id="btnToggleCodeVis" class="btn-top-ghost">Hiện</button>
                 </div>
               </label>
               <div class="two-col">
                 <label class="field">
-                  <span>Cá»•ng RTSP</span>
+                  <span>Cổng RTSP</span>
                   <input type="number" id="inpCamPort" value="554" />
                 </label>
                 <label class="field">
-                  <span>Luá»“ng</span>
+                  <span>Luồng</span>
                   <select id="inpCamSubtype" class="dark-select" style="width:100%;height:38px">
                     <option value="1" selected>Sub Stream</option>
                     <option value="0">Main Stream</option>
                   </select>
                 </label>
               </div>
-              <button type="submit" class="btn-primary-full">LÆ°u &amp; Káº¿t ná»‘i</button>
+              <button type="submit" class="btn-primary-full">Lưu &amp; Kết nối</button>
             </form>
 
             <div class="glass-subcard">
-              <h3>CÃ²i bÃ¡o Ä‘á»™ng &amp; MÃ¡y chá»§</h3>
-              <p class="card-sub">Kiá»ƒm tra Ã¢m thanh vÃ  Ä‘á»‹a chá»‰ mÃ¡y chá»§ backend</p>
+              <h3>Còi báo động &amp; Máy chủ</h3>
+              <p class="card-sub">Kiểm tra âm thanh và địa chỉ máy chủ backend</p>
               <div class="btn-row" style="margin:14px 0">
-                <button type="button" id="btnTestSiren" class="btn-top-ghost">Thá»­ cÃ²i</button>
-                <button type="button" id="btnEnablePush" class="btn-top-ghost">ThÃ´ng bÃ¡o trÃ¬nh duyá»‡t</button>
+                <button type="button" id="btnTestSiren" class="btn-top-ghost">Thử còi</button>
+                <button type="button" id="btnEnablePush" class="btn-top-ghost">Thông báo trình duyệt</button>
               </div>
               <form id="formServerHost">
                 <label class="field">
-                  <span>Äá»‹a chá»‰ mÃ¡y chá»§ (IP:Port)</span>
+                  <span>Địa chỉ máy chủ (IP:Port)</span>
                   <input type="text" id="inpServerHost" placeholder="VD: localhost:8000" />
                 </label>
                 <div class="btn-row">
-                  <button type="button" id="btnResetServerHost" class="btn-top-ghost">Máº·c Ä‘á»‹nh</button>
-                  <button type="submit" class="btn-primary-full">Ãp dá»¥ng</button>
+                  <button type="button" id="btnResetServerHost" class="btn-top-ghost">Mặc định</button>
+                  <button type="submit" class="btn-primary-full">Áp dụng</button>
                 </div>
               </form>
             </div>
@@ -565,23 +566,23 @@
       <div class="player-head">
         <div>
           <span class="badge-20s">VIDEO 20S</span>
-          <strong id="playerTitle">Video sá»± cá»‘</strong>
+          <strong id="playerTitle">Video sự cố</strong>
           <small id="playerTimestamp" class="mono"></small>
         </div>
-        <button type="button" id="btnClosePlayer" class="win-close-btn">âœ•</button>
+        <button type="button" id="btnClosePlayer" class="win-close-btn">✕</button>
       </div>
 
       <div class="player-video-wrap">
         <video id="incidentVideoEl" playsinline preload="auto" loop></video>
-        <div id="playerLoading" class="player-loading"><div class="spinner"></div><span>Äang táº£i video...</span></div>
-        <div id="playerPhaseBadge" class="phase-pill before"><span id="playerPhaseText" class="mono">TRÆ¯á»šC (-10.0s)</span></div>
+        <div id="playerLoading" class="player-loading"><div class="spinner"></div><span>Đang tải video...</span></div>
+        <div id="playerPhaseBadge" class="phase-pill before"><span id="playerPhaseText" class="mono">TRƯỚC (-10.0s)</span></div>
         <button type="button" id="btnPlaybackSpeed" class="speed-btn mono">1.0x</button>
       </div>
 
       <div class="scrubber-wrap">
         <div class="scrubber-labels mono">
-          <span id="lblPreDur" class="pre">TrÆ°á»›c (10s)</span>
-          <span id="lblFallPoint" class="fall">Má»‘c sá»± cá»‘ (00:10)</span>
+          <span id="lblPreDur" class="pre">Trước (10s)</span>
+          <span id="lblFallPoint" class="fall">Mốc sự cố (00:10)</span>
           <span id="lblPostDur" class="post">Sau (10s)</span>
         </div>
         <div id="timelineScrubber" class="scrubber-bar">
@@ -596,13 +597,13 @@
       <div class="player-controls-row">
         <span id="playerTimeReadout" class="mono">00:00 / 00:20</span>
         <div class="player-btns">
-          <button type="button" id="btnSeekStart" class="btn-top-ghost">Tá»« Ä‘áº§u</button>
+          <button type="button" id="btnSeekStart" class="btn-top-ghost">Từ đầu</button>
           <button type="button" id="btnStepBack" class="btn-top-ghost mono">-1s</button>
-          <button type="button" id="btnPlayPause" class="btn-play-circle">â¸</button>
+          <button type="button" id="btnPlayPause" class="btn-play-circle">⏸</button>
           <button type="button" id="btnStepFwd" class="btn-top-ghost mono">+1s</button>
-          <button type="button" id="btnJumpFall" class="btn-jump-impact">Má»‘c sá»± cá»‘ (<span id="txtJumpFallSec">10</span>s)</button>
+          <button type="button" id="btnJumpFall" class="btn-jump-impact">Mốc sự cố (<span id="txtJumpFallSec">10</span>s)</button>
         </div>
-        <a id="btnDownloadMp4" href="#" download class="btn-top-ghost">Táº£i MP4</a>
+        <a id="btnDownloadMp4" href="#" download class="btn-top-ghost">Tải MP4</a>
       </div>
     </div>
   </div>
@@ -613,14 +614,14 @@
       <div class="player-head">
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <strong id="detailTitle" style="font-size:16px">Chi tiáº¿t tráº¡m</strong>
-            <span id="detailBadge" class="st-badge safe">An toÃ n</span>
+            <strong id="detailTitle" style="font-size:16px">Chi tiết trạm</strong>
+            <span id="detailBadge" class="st-badge safe">An toàn</span>
           </div>
-          <small id="detailSubtitle" class="mono">SÃ´ng â€¢ Cáº­p nháº­t: --:--</small>
+          <small id="detailSubtitle" class="mono">Sông • Cập nhật: --:--</small>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
-          <button type="button" id="btnDetailLocateMap" class="btn-top-ghost">Äá»‹nh vá»‹ báº£n Ä‘á»“</button>
-          <button type="button" id="btnCloseDetailModal" class="win-close-btn">âœ•</button>
+          <button type="button" id="btnDetailLocateMap" class="btn-top-ghost">Định vị bản đồ</button>
+          <button type="button" id="btnCloseDetailModal" class="win-close-btn">✕</button>
         </div>
       </div>
 
@@ -629,13 +630,13 @@
       <div class="detail-chart-card">
         <div class="card-header" style="margin-bottom:10px">
           <div>
-            <h3 id="detailChartHeading" style="font-size:14px;margin:0">Biá»ƒu Ä‘á»“ má»±c nÆ°á»›c (m)</h3>
+            <h3 id="detailChartHeading" style="font-size:14px;margin:0">Biểu đồ mực nước (m)</h3>
           </div>
           <select id="selDetailPeriod" class="dark-select">
-            <option value="6">6 giá» qua</option>
-            <option value="12">12 giá» qua</option>
-            <option value="24" selected>24 giá» qua</option>
-            <option value="168">7 ngÃ y qua</option>
+            <option value="6">6 giờ qua</option>
+            <option value="12">12 giờ qua</option>
+            <option value="24" selected>24 giờ qua</option>
+            <option value="168">7 ngày qua</option>
           </select>
         </div>
         <div class="detail-chart-stage">
@@ -663,4 +664,3 @@
   </script>
 </body>
 </html>
-
