@@ -20,6 +20,16 @@ import hydrology_service
 
 VN_TZ = timezone(timedelta(hours=7))
 EDGE_CACHE_FILE = "/tmp/camip_raspi_edge_state.json"
+ALERTS_CACHE_FILE = "/tmp/camip_alerts_cache.json"
+COLLECT_INTERVAL_SECONDS = 90.0
+
+collected_data_cache: Dict[str, Any] = {
+    "hydrology_snapshot": None,
+    "hydrology_history_24h": None,
+    "community_reports": [],
+    "collected_at": "",
+    "collected_epoch": 0.0,
+}
 
 
 def _vn_now_str() -> str:
@@ -267,6 +277,7 @@ async def receive_edge_alert(payload: Dict[str, Any]):
     }
     alert_history.insert(0, alert_obj)
     del alert_history[50:]
+    _save_alerts_cache()
     await broadcast_ws(alert_obj)
     return {"status": "SUCCESS"}
 
@@ -441,19 +452,103 @@ async def trigger_simulated_fall(req: TriggerSimRequest | None = None):
     return {"status": "SUCCESS", "alert": alert_event}
 
 
+def _save_alerts_cache() -> None:
+    try:
+        with open(ALERTS_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(alert_history[:50], f, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+if os.path.exists(ALERTS_CACHE_FILE):
+    try:
+        with open(ALERTS_CACHE_FILE, "r", encoding="utf-8") as f:
+            saved_alerts = json.load(f)
+        if isinstance(saved_alerts, list) and saved_alerts:
+            alert_history = saved_alerts[:50]
+    except Exception:
+        pass
+
+
+def _collect_all_data_sync() -> None:
+    """Thu thập ngầm toàn bộ dữ liệu thủy văn + cộng đồng vào RAM cache để App/Web mở là hiển thị ngay."""
+    try:
+        snap = hydrology_service.get_hydrology_snapshot()
+        default_keys = ["hoi-an", "ai-nghia", "cau-lau", "thanh-my", "nong-son", "giao-thuy", "cam-le"]
+        hist = hydrology_service.get_hydrology_history(default_keys, hours=24)
+        comm = hydrology_service.list_community_reports()
+        collected_data_cache.update({
+            "hydrology_snapshot": snap,
+            "hydrology_history_24h": hist,
+            "community_reports": comm,
+            "collected_at": _vn_now_str(),
+            "collected_epoch": time.time(),
+        })
+        print(f"[Collector] Đã thu thập & cache dữ liệu lúc {collected_data_cache['collected_at']}")
+    except Exception as exc:
+        print(f"[Collector] Lỗi thu thập định kỳ: {exc}")
+
+
+async def _background_collector_loop() -> None:
+    while True:
+        await asyncio.to_thread(_collect_all_data_sync)
+        await asyncio.sleep(COLLECT_INTERVAL_SECONDS)
+
+
+@app.on_event("startup")
+async def _start_background_collector() -> None:
+    asyncio.create_task(_background_collector_loop())
+
+
+@app.get("/api/bootstrap")
+def api_bootstrap():
+    """Trả toàn bộ dữ liệu đã thu thập sẵn trong RAM chỉ với 1 request duy nhất (<10ms)."""
+    snap = collected_data_cache.get("hydrology_snapshot")
+    hist = collected_data_cache.get("hydrology_history_24h")
+    comm = collected_data_cache.get("community_reports")
+    if snap is None:
+        _collect_all_data_sync()
+        snap = collected_data_cache.get("hydrology_snapshot")
+        hist = collected_data_cache.get("hydrology_history_24h")
+        comm = collected_data_cache.get("community_reports")
+
+    return {
+        "status": get_status(),
+        "alerts": alert_history,
+        "videos": recorded_videos,
+        "hydrology_snapshot": snap,
+        "hydrology_history_24h": hist,
+        "community_reports": comm,
+        "collected_at": collected_data_cache.get("collected_at") or _vn_now_str(),
+    }
+
+
 @app.get("/api/hydrology/snapshot")
 def api_hydrology_snapshot():
+    cached = collected_data_cache.get("hydrology_snapshot")
+    if cached is not None and (time.time() - float(collected_data_cache.get("collected_epoch", 0.0)) < 180.0):
+        return cached
     return hydrology_service.get_hydrology_snapshot()
 
 
 @app.get("/api/hydrology/history")
 def api_hydrology_history(keys: str = "hoi-an,ai-nghia,cau-lau", hours: int = 24):
     key_list = [k.strip() for k in keys.split(",") if k.strip()]
+    cached_hist = collected_data_cache.get("hydrology_history_24h")
+    if (
+        hours == 24
+        and isinstance(cached_hist, dict)
+        and (time.time() - float(collected_data_cache.get("collected_epoch", 0.0)) < 180.0)
+        and all(k in cached_hist for k in key_list)
+    ):
+        return {"series": {k: cached_hist[k] for k in key_list}}
     return {"series": hydrology_service.get_hydrology_history(key_list, hours=hours)}
 
 
 @app.get("/api/hydrology/community")
 def api_list_community():
+    if collected_data_cache.get("collected_epoch", 0.0) > 0:
+        return {"reports": collected_data_cache.get("community_reports", [])}
     return {"reports": hydrology_service.list_community_reports()}
 
 
@@ -462,6 +557,7 @@ def api_create_community(req: CommunityReportRequest):
     if not req.name.strip() or not req.content.strip():
         raise HTTPException(status_code=400, detail="Vui lòng nhập tên và nội dung báo cáo")
     item = hydrology_service.add_community_report(req.name, req.content)
+    collected_data_cache["community_reports"] = hydrology_service.list_community_reports()
     return {"status": "SUCCESS", "report": item}
 
 
@@ -470,6 +566,7 @@ def api_delete_community(report_id: int):
     removed = hydrology_service.remove_community_report(report_id)
     if not removed:
         raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo")
+    collected_data_cache["community_reports"] = hydrology_service.list_community_reports()
     return {"status": "SUCCESS"}
 
 

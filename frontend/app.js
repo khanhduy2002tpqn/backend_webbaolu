@@ -164,11 +164,11 @@
       community: [],
     },
     hydroMarkerByKey: new Map(),
-    // CamIP AI System (hỗ trợ tham số ?tunnel=..., cấu hình Cloud hoặc tự động khám phá RasPi Tunnel từ Render)
+    // CamIP AI System (1 đầu mối duy nhất: Render Cloud Backend; vẫn hỗ trợ ?tunnel=... khi cần xem live)
     serverHost:
       new URLSearchParams(window.location.search).get('tunnel') ||
       localStorage.getItem('camip_server_host') ||
-      window.CAMIP_CLOUD_CONFIG?.RASPI_TUNNEL_URL ||
+      window.CAMIP_CLOUD_CONFIG?.API_BASE_URL ||
       window.location.host ||
       'localhost:8000',
     camModalOpen: false,
@@ -1634,12 +1634,16 @@
   async function loadCamVideosAndAlerts() {
     try {
       const [vidRes, alertRes] = await Promise.all([
-        camFetchJson('/api/videos'),
-        camFetchJson('/api/alerts'),
+        camFetchJson('/api/videos').catch(() => null),
+        camFetchJson('/api/alerts').catch(() => null),
       ]);
 
       state.videos = Array.isArray(vidRes?.videos) ? vidRes.videos : [];
-      state.alerts = Array.isArray(alertRes?.alerts) ? alertRes.alerts : [];
+      state.alerts = Array.isArray(alertRes?.alerts)
+        ? alertRes.alerts
+        : Array.isArray(alertRes)
+          ? alertRes
+          : [];
 
       if ($('camTabVidCount')) $('camTabVidCount').textContent = String(state.videos.length);
       if ($('sideCamIpBadge')) $('sideCamIpBadge').textContent = `${state.videos.length} clip`;
@@ -1851,6 +1855,40 @@
     }
   }
 
+  function showLoraAlertPopup(payload) {
+    let modal = document.getElementById('loraFallPopupModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'loraFallPopupModal';
+      modal.style.cssText =
+        'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.78);display:flex;align-items:center;justify-content:center;padding:16px;';
+      document.body.appendChild(modal);
+    }
+    const snap = resolveCamAssetUrl(payload.snapshot_url);
+    const confPct = payload.confidence ? `${Math.round(Number(payload.confidence) * 100)}%` : '95%';
+    modal.innerHTML = `
+      <div style="background:#fff;color:#0f172a;max-width:520px;width:100%;border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.45);border:3px solid #dc2626;">
+        <div style="background:#dc2626;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <strong style="font-size:15px;">🚨 ${escapeHtml(payload.title || 'CẢNH BÁO RƠI XUỐNG NƯỚC!')}</strong>
+          <button id="btnCloseLoraPopup" type="button" style="background:#fff;color:#b91c1c;border:none;border-radius:6px;padding:4px 10px;font-weight:700;cursor:pointer;">Đóng</button>
+        </div>
+        <div style="padding:14px 16px;">
+          ${snap ? `<img src="${escapeHtml(snap)}" alt="Ảnh hiện trường LoRa" style="width:100%;max-height:300px;object-fit:contain;background:#0f172a;border-radius:8px;margin-bottom:10px;" />` : ''}
+          <div style="font-size:13px;color:#334155;margin-bottom:8px;">${escapeHtml(payload.message || '')}</div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#64748b;font-family:monospace;">
+            <span>AI: <b>${escapeHtml(confPct)}</b></span>
+            <span>Thời gian: <b>${escapeHtml(payload.timestamp || '')}</b></span>
+            <span>Mã: <b>${escapeHtml(payload.id || '')}</b></span>
+          </div>
+        </div>
+      </div>
+    `;
+    modal.style.display = 'flex';
+    const closeBtn = document.getElementById('btnCloseLoraPopup');
+    if (closeBtn) closeBtn.onclick = () => { modal.style.display = 'none'; };
+    modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+  }
+
   function handleCamWsPayload(payload) {
     if (!payload || !payload.type) return;
 
@@ -1890,6 +1928,9 @@
       startEmergencySiren();
       startPostIncidentRecordingProgress(payload.post_seconds || 10);
       triggerBrowserNotification(payload);
+      if (payload.snapshot_url) {
+        showLoraAlertPopup(payload);
+      }
       loadCamVideosAndAlerts();
     } else if (payload.type === 'VIDEO_RECORDED') {
       finishPostIncidentRecordingProgress();
@@ -2777,7 +2818,7 @@
     initZoneCanvasInteractions();
     initIncidentPlayerControls();
 
-    // Connect real-time CamIP AI WebSocket & initial data load in parallel
+    // Connect single unified WebSocket to Render Cloud Backend
     connectCamWebSocket();
     await Promise.all([
       loadHydrologyData(),
