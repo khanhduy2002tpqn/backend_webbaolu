@@ -310,7 +310,7 @@
         <h2>Sự cố mới nhất nhận được</h2>
         <span id="lastUpdated" style="font-size:12px;color:var(--muted)">Chưa có dữ liệu</span>
       </div>
-      <div id="heroContainer" class="placeholder">Đang tải danh sách cảnh báo từ Cloud...</div>
+      <div id="heroContainer"><div class="placeholder">Đang tải danh sách cảnh báo từ Cloud...</div></div>
     </section>
 
     <section class="card">
@@ -432,6 +432,14 @@
       document.getElementById("lightbox").classList.add("open");
     }
 
+    function formatViText(s) {
+      return String(s ?? "")
+        .replace(/CANH BAO LORA: PHAT HIEN NGUOI ROI XUONG NUOC!/g, "CẢNH BÁO LORA: PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!")
+        .replace(/\[THU NGHIEM LORA\] PHAT HIEN NGUOI ROI XUONG NUOC!/g, "[THỬ NGHIỆM LORA] PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!")
+        .replace(/Truyen qua LoRa E32 433MHz/g, "Truyền qua LoRa E32 433MHz")
+        .replace(/-> ESP32-S3 Gateway\./g, "→ Trạm chuyển tiếp ESP32-S3.");
+    }
+
     function renderHero(alert) {
       const box = document.getElementById("heroContainer");
       if (!alert) {
@@ -456,8 +464,8 @@
           </div>
           <div class="hero-meta">
             <div>${badges}</div>
-            <div class="hero-title">${escapeHtml(alert.title || "PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!")}</div>
-            <div class="hero-msg">${escapeHtml(alert.message || "")}</div>
+            <div class="hero-title">${escapeHtml(formatViText(alert.title || "PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!"))}</div>
+            <div class="hero-msg">${escapeHtml(formatViText(alert.message || ""))}</div>
             <div class="kv-grid">
               <div class="kv"><label>Mã sự cố</label><strong>${escapeHtml(alert.id || "--")}</strong></div>
               <div class="kv"><label>Thời gian</label><strong>${escapeHtml(alert.timestamp || "--")}</strong></div>
