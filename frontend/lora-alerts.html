@@ -449,12 +449,6 @@
       }
       const confPct = alert.confidence != null ? `${Math.round(Number(alert.confidence) * 100)}%` : "95%";
       const snap = alert.snapshot_url || "";
-      const badges = [
-        alert.is_test
-          ? '<span class="badge test">Thử nghiệm</span>'
-          : '<span class="badge real">Sự cố thật</span>',
-        isLoraAlert(alert) ? '<span class="badge lora">LoRa E32</span>' : ""
-      ].join(" ");
 
       box.innerHTML = `
         <div class="hero-grid">
@@ -464,7 +458,6 @@
               : '<div class="placeholder">Không có ảnh snapshot</div>'}
           </div>
           <div class="hero-meta">
-            <div>${badges}</div>
             <div class="hero-title">${escapeHtml(formatViText(alert.title || "PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!"))}</div>
             <div class="hero-msg">${escapeHtml(formatViText(alert.message || ""))}</div>
             <div class="kv-grid">
