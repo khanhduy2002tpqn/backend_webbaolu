@@ -1659,6 +1659,7 @@ button, input, select, textarea {
   padding: 10px;
   cursor: pointer;
   min-width: 0;
+  flex-shrink: 0;
   overflow: hidden;
 }
 
