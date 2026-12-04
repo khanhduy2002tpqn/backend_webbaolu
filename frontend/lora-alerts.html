@@ -287,7 +287,6 @@
     </div>
     <div class="header-actions">
       <span id="wsStatus" class="pill offline"><span class="dot"></span>Đang kết nối WS</span>
-      <button id="btnTestSiren" type="button">🚨 Thử còi</button>
       <button id="btnSound" type="button">🔊 Còi: Bật</button>
       <button id="btnRefresh" class="primary" type="button">↻ Làm mới</button>
       <a class="btn" href="./index.html">← Trang chính</a>
@@ -338,6 +337,8 @@
     let currentFilter = "lora";
     let soundEnabled = true;
     let selectedId = null;
+    let lastSeenAlertId = null;
+    let initialLoaded = false;
     let ws = null;
     let audioCtx = null;
     let sirenTimer = null;
@@ -531,11 +532,40 @@
       });
     }
 
+    function triggerIncomingAlert(msg) {
+      if (!msg || !msg.id) return;
+      if (msg.id === lastSeenAlertId) return;
+      lastSeenAlertId = msg.id;
+
+      const titleVi = formatViText(msg.title || "CẢNH BÁO: PHÁT HIỆN NGƯỜI RƠI XUỐNG NƯỚC!");
+      const msgVi = formatViText(msg.message || "");
+      document.getElementById("bannerText").textContent = `${titleVi} — ${msg.timestamp || ""}`;
+      document.getElementById("alarmBanner").classList.add("show");
+      startSiren();
+
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification(`🚨 ${titleVi}`, { body: msgVi || `Thời gian: ${msg.timestamp || ""}` });
+        } catch (_) {}
+      }
+    }
+
     async function fetchAlerts() {
       try {
         const resp = await fetch(`${API_BASE}/api/alerts`, { cache: "no-store" });
         const data = await resp.json();
-        allAlerts = Array.isArray(data) ? data : (data.alerts || []);
+        const fresh = Array.isArray(data) ? data : (data.alerts || []);
+        allAlerts = fresh;
+
+        const newest = fresh[0] || null;
+        if (!initialLoaded) {
+          initialLoaded = true;
+          if (newest && newest.id) lastSeenAlertId = newest.id;
+        } else if (newest && newest.id && newest.id !== lastSeenAlertId) {
+          selectedId = newest.id;
+          triggerIncomingAlert(newest);
+        }
+
         document.getElementById("lastUpdated").textContent =
           `Cập nhật lúc ${new Date().toLocaleTimeString("vi-VN")}`;
         renderAll();
@@ -556,13 +586,12 @@
           try {
             const msg = JSON.parse(ev.data);
             if (msg && msg.type === "WATER_FALL_DETECTED") {
-              allAlerts.unshift(msg);
+              if (!allAlerts.some((a) => a.id === msg.id)) {
+                allAlerts.unshift(msg);
+              }
               selectedId = msg.id;
               renderAll();
-              document.getElementById("bannerText").textContent =
-                `${msg.title || "PHÁT HIỆN RƠI NƯỚC!"} — ${msg.timestamp || ""}`;
-              document.getElementById("alarmBanner").classList.add("show");
-              playBeep();
+              triggerIncomingAlert(msg);
             }
           } catch (_) {}
         };
@@ -588,19 +617,11 @@
     });
 
     document.getElementById("btnRefresh").addEventListener("click", fetchAlerts);
-    document.getElementById("btnTestSiren").addEventListener("click", () => {
-      unlockAudio();
-      if (sirenTimer) {
-        stopSiren();
-        document.getElementById("alarmBanner").classList.remove("show");
-      } else {
-        document.getElementById("bannerText").textContent = "Kiểm tra còi hú cảnh báo khẩn cấp!";
-        document.getElementById("alarmBanner").classList.add("show");
-        startSiren();
-      }
-    });
     document.getElementById("btnSound").addEventListener("click", (e) => {
       unlockAudio();
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
       soundEnabled = !soundEnabled;
       if (!soundEnabled) stopSiren();
       e.currentTarget.textContent = soundEnabled ? "🔊 Còi: Bật" : "🔇 Còi: Tắt";
@@ -615,7 +636,7 @@
 
     fetchAlerts();
     connectWs();
-    setInterval(fetchAlerts, 15000);
+    setInterval(fetchAlerts, 4000);
   </script>
 </body>
 </html>
