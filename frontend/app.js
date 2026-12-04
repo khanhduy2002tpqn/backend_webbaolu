@@ -2783,13 +2783,15 @@
     });
 
     $('btnResetServerHost')?.addEventListener('click', () => {
-      const defHost = window.location.host || 'localhost:8000';
+      const defHost =
+        window.CAMIP_CLOUD_CONFIG?.API_BASE_URL ||
+        'https://backend-webbaolu.onrender.com';
       state.serverHost = defHost;
       localStorage.removeItem('camip_server_host');
       if ($('inpServerHost')) $('inpServerHost').value = defHost;
       connectCamWebSocket();
       refreshCamIpData();
-      showToast('Đã khôi phục địa chỉ máy chủ mặc định.', 'info');
+      showToast('Đã khôi phục địa chỉ máy chủ mặc định (Render Cloud).', 'info');
     });
   }
 
@@ -2801,39 +2803,15 @@
       return;
     }
 
-    const registryBase = (
+    // Quy 1 đầu mối duy nhất về Render Cloud Backend (nhận cả 4G trực tiếp lẫn dự phòng LoRa -> ESP32-S3)
+    const cloudBase = (
       window.CAMIP_CLOUD_CONFIG?.API_BASE_URL || 'https://backend-webbaolu.onrender.com'
     )
       .trim()
       .replace(/\/+$/, '');
-
-    const onStaticCloudHost =
-      window.location.hostname.endsWith('.vercel.app') ||
-      window.location.hostname.endsWith('.pages.dev') ||
-      window.location.hostname.endsWith('.netlify.app');
-
-    // Nếu đang mở trên Vercel (không có API cục bộ), tự động hỏi Render Cloud để lấy link Tunnel mới nhất của RasPi
-    if (!onStaticCloudHost) return;
-
-    try {
-      const resp = await fetch(`${registryBase}/api/edge/info`, { cache: 'no-store' });
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data?.tunnel_url && data.tunnel_url.startsWith('https://')) {
-          state.serverHost = data.tunnel_url.replace(/\/+$/, '');
-          localStorage.setItem('camip_server_host', state.serverHost);
-          if ($('inpServerHost')) $('inpServerHost').value = state.serverHost;
-          return;
-        }
-      }
-    } catch {
-      // Fallback sang RASPI_TUNNEL_URL nếu Render đang cold-start
-    }
-
-    if (window.CAMIP_CLOUD_CONFIG?.RASPI_TUNNEL_URL) {
-      state.serverHost = window.CAMIP_CLOUD_CONFIG.RASPI_TUNNEL_URL.trim().replace(/\/+$/, '');
-      if ($('inpServerHost')) $('inpServerHost').value = state.serverHost;
-    }
+    state.serverHost = cloudBase;
+    localStorage.removeItem('camip_server_host');
+    if ($('inpServerHost')) $('inpServerHost').value = state.serverHost;
   }
 
   async function bootstrap() {
