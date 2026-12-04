@@ -52,6 +52,16 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+    button.warn-audio {
+      background: #fef3c7;
+      color: #b45309;
+      border-color: #f59e0b;
+    }
+    button.ready-audio {
+      background: var(--ok-bg);
+      color: var(--ok);
+      border-color: #86efac;
+    }
     .pill {
       display: inline-flex;
       align-items: center;
@@ -131,8 +141,8 @@
 
     .hero-grid {
       display: grid;
-      grid-template-columns: minmax(280px, 460px) 1fr;
-      gap: 20px;
+      grid-template-columns: minmax(340px, 600px) 1fr;
+      gap: 22px;
       align-items: start;
     }
     @media (max-width: 820px) {
@@ -287,7 +297,7 @@
     </div>
     <div class="header-actions">
       <span id="wsStatus" class="pill offline"><span class="dot"></span>Đang kết nối WS</span>
-      <button id="btnSound" type="button">🔊 Còi: Bật</button>
+      <button id="btnSound" class="warn-audio" type="button">🔇 Bấm để bật loa</button>
       <button id="btnRefresh" class="primary" type="button">↻ Làm mới</button>
       <a class="btn" href="./index.html">← Trang chính</a>
     </div>
@@ -344,6 +354,24 @@
     let sirenTimer = null;
     let sirenPending = false;
 
+    function updateSoundButton() {
+      const btn = document.getElementById("btnSound");
+      if (!btn) return;
+      if (!soundEnabled) {
+        btn.className = "";
+        btn.textContent = "🔇 Còi: Đã tắt";
+        return;
+      }
+      const unlocked = audioCtx && audioCtx.state === "running";
+      if (unlocked) {
+        btn.className = "ready-audio";
+        btn.textContent = "🔊 Loa: Sẵn sàng";
+      } else {
+        btn.className = "warn-audio";
+        btn.textContent = "🔔 Bấm bật loa";
+      }
+    }
+
     function unlockAudio() {
       try {
         if (!audioCtx) {
@@ -352,11 +380,14 @@
         }
         if (audioCtx && audioCtx.state === "suspended") {
           audioCtx.resume().then(() => {
+            updateSoundButton();
             if (sirenPending) {
               sirenPending = false;
               startSiren();
             }
           }).catch(() => {});
+        } else {
+          updateSoundButton();
         }
       } catch (_) {}
     }
@@ -611,13 +642,19 @@
 
     document.getElementById("btnRefresh").addEventListener("click", fetchAlerts);
     document.getElementById("btnSound").addEventListener("click", (e) => {
+      const wasLocked = !(audioCtx && audioCtx.state === "running");
       unlockAudio();
       if ("Notification" in window && Notification.permission === "default") {
         Notification.requestPermission().catch(() => {});
       }
+      if (wasLocked && soundEnabled) {
+        // First click unlocks browser audio without muting
+        updateSoundButton();
+        return;
+      }
       soundEnabled = !soundEnabled;
       if (!soundEnabled) stopSiren();
-      e.currentTarget.textContent = soundEnabled ? "🔊 Còi: Bật" : "🔇 Còi: Tắt";
+      updateSoundButton();
     });
     document.getElementById("btnDismissAlarm").addEventListener("click", () => {
       stopSiren();
