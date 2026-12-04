@@ -1885,8 +1885,18 @@
     `;
     modal.style.display = 'flex';
     const closeBtn = document.getElementById('btnCloseLoraPopup');
-    if (closeBtn) closeBtn.onclick = () => { modal.style.display = 'none'; };
-    modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        modal.style.display = 'none';
+        stopEmergencySiren();
+      };
+    }
+    modal.onclick = (e) => {
+      if (e.target === modal) {
+        modal.style.display = 'none';
+        stopEmergencySiren();
+      }
+    };
   }
 
   function handleCamWsPayload(payload) {
@@ -2028,6 +2038,23 @@
       $('camRecordingNotice')?.classList.add('hidden');
     }, 2800);
   }
+
+  function unlockWebAudio() {
+    try {
+      const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCls) return;
+      if (!state.audioCtx) state.audioCtx = new AudioContextCls();
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => {
+    window.addEventListener(ev, unlockWebAudio, { passive: true });
+  });
 
   function startEmergencySiren() {
     state.sirenActive = true;

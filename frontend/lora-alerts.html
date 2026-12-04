@@ -287,6 +287,7 @@
     </div>
     <div class="header-actions">
       <span id="wsStatus" class="pill offline"><span class="dot"></span>Đang kết nối WS</span>
+      <button id="btnTestSiren" type="button">🚨 Thử còi</button>
       <button id="btnSound" type="button">🔊 Còi: Bật</button>
       <button id="btnRefresh" class="primary" type="button">↻ Làm mới</button>
       <a class="btn" href="./index.html">← Trang chính</a>
@@ -338,6 +339,70 @@
     let soundEnabled = true;
     let selectedId = null;
     let ws = null;
+    let audioCtx = null;
+    let sirenTimer = null;
+    let sirenPending = false;
+
+    function unlockAudio() {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().then(() => {
+            if (sirenPending) {
+              sirenPending = false;
+              startSiren();
+            }
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
+    ["pointerdown", "keydown", "touchstart"].forEach((ev) => {
+      window.addEventListener(ev, unlockAudio, { passive: true });
+    });
+
+    function playSirenPulse() {
+      if (!soundEnabled) return;
+      unlockAudio();
+      if (!audioCtx) return;
+      if (audioCtx.state === "suspended") {
+        sirenPending = true;
+        return;
+      }
+      try {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(920, now);
+        osc.frequency.linearRampToValueAtTime(620, now + 0.3);
+        osc.frequency.linearRampToValueAtTime(920, now + 0.6);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.65);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.66);
+      } catch (_) {}
+    }
+
+    function startSiren() {
+      if (!soundEnabled) return;
+      stopSiren();
+      playSirenPulse();
+      sirenTimer = setInterval(playSirenPulse, 750);
+    }
+
+    function stopSiren() {
+      sirenPending = false;
+      if (sirenTimer) {
+        clearInterval(sirenTimer);
+        sirenTimer = null;
+      }
+    }
 
     document.getElementById("apiLabel").textContent = `Cloud API: ${API_BASE}`;
 
@@ -358,22 +423,7 @@
     }
 
     function playBeep() {
-      if (!soundEnabled) return;
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        osc.frequency.setValueAtTime(660, ctx.currentTime + 0.18);
-        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.36);
-        gain.gain.setValueAtTime(0.15, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.65);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.65);
-      } catch (_) {}
+      startSiren();
     }
 
     function openLightbox(src) {
@@ -530,11 +580,25 @@
     });
 
     document.getElementById("btnRefresh").addEventListener("click", fetchAlerts);
+    document.getElementById("btnTestSiren").addEventListener("click", () => {
+      unlockAudio();
+      if (sirenTimer) {
+        stopSiren();
+        document.getElementById("alarmBanner").classList.remove("show");
+      } else {
+        document.getElementById("bannerText").textContent = "Kiểm tra còi hú cảnh báo khẩn cấp!";
+        document.getElementById("alarmBanner").classList.add("show");
+        startSiren();
+      }
+    });
     document.getElementById("btnSound").addEventListener("click", (e) => {
+      unlockAudio();
       soundEnabled = !soundEnabled;
+      if (!soundEnabled) stopSiren();
       e.currentTarget.textContent = soundEnabled ? "🔊 Còi: Bật" : "🔇 Còi: Tắt";
     });
     document.getElementById("btnDismissAlarm").addEventListener("click", () => {
+      stopSiren();
       document.getElementById("alarmBanner").classList.remove("show");
     });
     document.getElementById("lightbox").addEventListener("click", () => {
