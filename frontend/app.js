@@ -1525,7 +1525,8 @@
     const placeholder = $('streamPlaceholder');
     if (!img) return;
 
-    const feedUrl = `${camApiBase()}/api/stream?t=${Date.now()}`;
+    const streamBase = (state.camStatus?.raspi_tunnel_url || camApiBase()).replace(/\/+$/, '');
+    const feedUrl = `${streamBase}/api/stream?t=${Date.now()}`;
     img.classList.remove('loaded');
     if (placeholder) placeholder.classList.remove('hidden');
     img.src = feedUrl;
