@@ -3,6 +3,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/lora-alerts", "destination": "/lora-alerts.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
