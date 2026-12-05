@@ -97,27 +97,29 @@
     { key: 'hoi-khach', name: 'Hội Khách', river: 'Vu Gia' },
   ];
 
-  // CamIP AI Camera Stations on Google Maps (Clicking opens the full CamIP AI Modal!)
+  // CamIP AI Camera Stations on Google Maps (Clicking online/configured cam opens CamIP AI Modal)
   const CAMIP_CAMERAS = [
     {
       id: 'cam-dbt-primary',
-      name: 'Trạm CamIP — Điểm khảo sát 1 (Điện Bàn Tây)',
-      shortLabel: 'CamIP Điểm 1 • Điện Bàn Tây',
+      name: 'Trạm CamIP — Điểm khảo sát 1 (Nghĩa trang liệt sĩ xã Điện Thọ)',
+      shortLabel: 'CamIP Điểm 1 • Nghĩa trang liệt sĩ xã Điện Thọ',
       lat: 15.895233,
       lng: 108.182299,
-      area: 'Tuyến liên xã vùng trũng • Xã Điện Bàn Tây',
+      area: 'Nghĩa trang liệt sĩ xã Điện Thọ • Điện Bàn Tây',
       desc: 'Điểm khảo sát chính — Camera AI giám sát vùng ngập và ghi hình sự cố 20s',
       primary: true,
+      hasLiveCam: true,
     },
     {
       id: 'cam-dbt-dt609',
-      name: 'Trạm CamIP — Điểm khảo sát 2 (ĐT609 Phong Thử)',
-      shortLabel: 'CamIP Điểm 2 • ĐT609 Phong Thử',
+      name: 'Điểm khảo sát 2 (ĐT609 Phong Thử)',
+      shortLabel: 'Điểm 2 • ĐT609 Phong Thử',
       lat: 15.889210,
       lng: 108.173016,
       area: 'Đường tỉnh 609 • Khu vực Phong Thử, Điện Bàn Tây',
-      desc: 'Điểm khảo sát mở rộng — Giám sát ngập mặt đường ĐT609 & báo tin cộng đồng',
+      desc: 'Điểm khảo sát ngập mặt đường ĐT609 (không kết nối Camera AI)',
       primary: false,
+      hasLiveCam: false,
     },
   ];
 
@@ -163,6 +165,7 @@
       community: [],
     },
     hydroMarkerByKey: new Map(),
+    camMarkerById: new Map(),
     // CamIP AI System (1 đầu mối duy nhất: Render Cloud Backend; vẫn hỗ trợ ?tunnel=... khi cần xem live)
     serverHost:
       new URLSearchParams(window.location.search).get('tunnel') ||
@@ -358,31 +361,42 @@
     });
 
     if ($('cntCamMarkers')) {
-      $('cntCamMarkers').textContent = String(CAMIP_CAMERAS.length);
+      $('cntCamMarkers').textContent = String(CAMIP_CAMERAS.filter((c) => c.hasLiveCam).length);
     }
 
-    // 1) Render CamIP AI Camera Markers — Clicking opens CamIP AI Command Modal directly!
+    // 1) Render CamIP AI Camera Markers & Survey Points
     CAMIP_CAMERAS.forEach((cam) => {
-      const icon = L.divIcon({
-        className: 'custom-gis-icon',
-        html: `<div class="gis-pin-camip" title="Click để mở ${escapeHtml(cam.name)}">
-          <span>🎥</span>
-          <span>${escapeHtml(cam.shortLabel)}</span>
-        </div>`,
-        iconSize: [0, 0],
+      const icon = buildCamMarkerIcon(cam, false);
+      const marker = L.marker([cam.lat, cam.lng], {
+        icon,
+        zIndexOffset: cam.hasLiveCam ? 900 : 700,
       });
 
-      const marker = L.marker([cam.lat, cam.lng], { icon, zIndexOffset: 900 });
-      marker.bindTooltip(
-        `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>Click để mở Live AI &amp; Kho Video 20s`,
-        { direction: 'top', offset: [0, -18] }
-      );
-      marker.on('click', () => {
-        openCamIpModal(cam, 'live');
-      });
+      if (cam.hasLiveCam) {
+        marker.bindTooltip(
+          `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>🔴 Đang kiểm tra kết nối... • Click để mở Camera AI`,
+          { direction: 'top', offset: [0, -18] }
+        );
+        marker.on('click', () => {
+          openCamIpModal(cam, 'live');
+        });
+      } else {
+        marker.bindTooltip(
+          `<strong>📍 ${escapeHtml(cam.name)}</strong><br/>Điểm khảo sát ngập (không kết nối Camera AI)`,
+          { direction: 'top', offset: [0, -18] }
+        );
+        marker.bindPopup(
+          `<div class="hydro-popup">
+            <div class="hp-head"><strong>📍 ${escapeHtml(cam.name)}</strong></div>
+            <div class="hp-sub">${escapeHtml(cam.area)}</div>
+            <p style="margin:6px 0 0;font-size:12px;color:#cbd5e1;">${escapeHtml(cam.desc)}</p>
+          </div>`
+        );
+      }
 
       marker.addTo(state.map);
       state.markerGroups.camip.push(marker);
+      state.camMarkerById.set(cam.id, { marker, cam });
     });
 
     // 2) Render 4 Hydropower Reservoir Markers
@@ -442,11 +456,46 @@
       });
     });
 
-    // Fly to primary CamIP Điện Bàn Tây station
+    // Fly to primary CamIP Nghĩa trang liệt sĩ xã Điện Thọ station
     $('btnFlyToCamIp')?.addEventListener('click', () => {
       const primaryCam = CAMIP_CAMERAS[0];
       state.map.flyTo([primaryCam.lat, primaryCam.lng], 14, { duration: 1.1 });
-      showToast('Đã định vị Trạm CamIP AI Điện Bàn Tây — nhấn vào Marker đỏ để mở Camera AI!', 'info');
+      showToast('Đã định vị Trạm CamIP AI Nghĩa trang liệt sĩ xã Điện Thọ — nhấn vào Marker để mở Camera AI!', 'info');
+    });
+  }
+
+  function buildCamMarkerIcon(cam, isOnline) {
+    if (!cam.hasLiveCam) {
+      return L.divIcon({
+        className: 'custom-gis-icon',
+        html: `<div class="gis-pin-camip cam-disconnected" title="${escapeHtml(cam.name)} (không kết nối Camera AI)">
+          <span>📍</span>
+          <span>${escapeHtml(cam.shortLabel)}</span>
+        </div>`,
+        iconSize: [0, 0],
+      });
+    }
+    const statusClass = isOnline ? 'cam-online' : 'cam-offline';
+    const statusText = isOnline ? 'ONLINE' : 'OFFLINE';
+    return L.divIcon({
+      className: 'custom-gis-icon',
+      html: `<div class="gis-pin-camip ${statusClass}" title="${escapeHtml(cam.name)} (${statusText})">
+        <span>🎥</span>
+        <span>${escapeHtml(cam.shortLabel)}</span>
+      </div>`,
+      iconSize: [0, 0],
+    });
+  }
+
+  function updateCamStationMarkerStatus(isOnline) {
+    state.camMarkerById.forEach(({ marker, cam }) => {
+      if (!cam.hasLiveCam) return;
+      marker.setIcon(buildCamMarkerIcon(cam, isOnline));
+      marker.setTooltipContent(
+        isOnline
+          ? `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>🟢 Đang trực tuyến (Online) • Click để mở Live AI &amp; Kho Video 20s`
+          : `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>🔴 Đang ngoại tuyến (Offline) • Click để xem trạng thái`
+      );
     });
   }
 
@@ -1378,7 +1427,7 @@
       const p2 = evaluateSurveyPoint2Dt609();
 
       const dbtCard1Html = `<div class="fc-card special-dbt" data-open-detail="ai-nghia">
-        <div class="fc-name">Điểm khảo sát 1 • Xã Điện Bàn Tây (Mô hình M1)</div>
+        <div class="fc-name">Điểm khảo sát 1 • Nghĩa trang liệt sĩ xã Điện Thọ (Mô hình M1)</div>
         <div class="fc-trend" style="color:${p1.color}">${escapeHtml(p1.status)}</div>
         <div class="fc-val mono">${p1.valHtml}</div>
         <div class="fc-note">${escapeHtml(p1.advice)}</div>
@@ -1701,7 +1750,11 @@
         renderLiveZoneSvgOverlay();
       }
 
-      const camConnected = Boolean(status.is_camera_connected ?? status.camera_connected);
+      const camConnected =
+        typeof status.raspi_online === 'boolean'
+          ? status.raspi_online && Boolean(status.is_camera_connected ?? true)
+          : Boolean(status.is_camera_connected ?? status.camera_connected);
+      updateCamStationMarkerStatus(camConnected);
       const rawFps = Number(status.capture_fps || status.camera_info?.fps || status.fps || (camConnected ? 20 : 0));
       const fps = Math.max(1, Math.round(rawFps));
       const tempSuffix = status.cpu_temp_c ? ` • Pi ${Number(status.cpu_temp_c).toFixed(0)}°C` : '';
@@ -1746,8 +1799,10 @@
       }
     } catch {
       state.camServerOnline = false;
+      updateCamStationMarkerStatus(false);
       if ($('camipDot')) $('camipDot').className = 'led offline';
       if ($('camipStatusTxt')) $('camipStatusTxt').textContent = 'Mất kết nối cổng 8000';
+      if ($('topCamDot')) $('topCamDot').style.background = '#EF4444';
       if ($('camipModalOnlineBadge')) {
         $('camipModalOnlineBadge').className = 'conn-pill offline';
         $('camipModalOnlineBadge').textContent = 'OFFLINE';
@@ -2055,7 +2110,7 @@
       if ($('emgMetaBadge')) $('emgMetaBadge').textContent = `AI ${confPct}`;
       if ($('emgMessage')) {
         $('emgMessage').textContent =
-          payload.message || 'Phát hiện người rơi xuống vùng nước tại Trạm CamIP Điện Bàn Tây — đang ghi tiếp 10s sau sự cố!';
+          payload.message || 'Phát hiện người rơi xuống vùng nước tại Trạm CamIP Nghĩa trang liệt sĩ xã Điện Thọ — đang ghi tiếp 10s sau sự cố!';
       }
       $('emergencyAlertBar')?.classList.remove('hidden');
 
@@ -2251,7 +2306,7 @@
   function triggerBrowserNotification(payload) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     try {
-      const n = new Notification('🚨 CẢNH BÁO CAMIP ĐIỆN BÀN TÂY!', {
+      const n = new Notification('🚨 CẢNH BÁO CAMIP NGHĨA TRANG LIỆT SĨ XÃ ĐIỆN THỌ!', {
         body: payload.message || 'Phát hiện người rơi xuống vùng nước nguy hiểm!',
         icon: '/web/icon.svg',
       });

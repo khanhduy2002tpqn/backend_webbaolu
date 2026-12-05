@@ -891,6 +891,22 @@ button, input, select, textarea {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
   transform: translate(-50%, -50%);
   cursor: pointer;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.gis-pin-camip.cam-online {
+  background: #16A34A;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.35), 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.gis-pin-camip.cam-offline {
+  background: #DC2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.3), 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.gis-pin-camip.cam-disconnected {
+  background: #64748B;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
 }
 
 .gis-pin-hydro {
