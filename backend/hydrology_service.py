@@ -31,14 +31,13 @@ RESERVOIR_DEFS = [
 OFFICIAL_STATION_THRESHOLDS: Dict[str, Dict[str, Any]] = {
     "hoi-an": {"station_key": "hoi-an", "station_name": "Hội An", "warning_level_1": 1.0, "warning_level_2": 1.5, "warning_level_3": 2.0, "base_m": 0.68},
     "cau-lau": {"station_key": "cau-lau", "station_name": "Câu Lâu", "warning_level_1": 2.0, "warning_level_2": 3.0, "warning_level_3": 4.0, "base_m": 1.24},
-    "ai-nghia": {"station_key": "ai-nghia", "station_name": "Ái Nghĩa", "warning_level_1": 6.5, "warning_level_2": 7.8, "warning_level_3": 9.0, "base_m": 4.18},
+    "ai-nghia": {"station_key": "ai-nghia", "station_name": "Ái Nghĩa", "warning_level_1": 6.5, "warning_level_2": 8.0, "warning_level_3": 9.0, "base_m": 4.18},
     "giao-thuy": {"station_key": "giao-thuy", "station_name": "Giao Thủy", "warning_level_1": 6.5, "warning_level_2": 7.5, "warning_level_3": 8.8, "base_m": 4.62},
     "nong-son": {"station_key": "nong-son", "station_name": "Nông Sơn", "warning_level_1": 11.0, "warning_level_2": 13.0, "warning_level_3": 15.0, "base_m": 8.45},
     "thanh-my": {"station_key": "thanh-my", "station_name": "Thành Mỹ", "warning_level_1": 15.0, "warning_level_2": 19.0, "warning_level_3": 22.0, "base_m": 12.15},
     "hoi-khach": {"station_key": "hoi-khach", "station_name": "Hội Khách", "warning_level_1": 14.5, "warning_level_2": 15.5, "warning_level_3": 16.5, "base_m": 11.40},
     "hiep-duc": {"station_key": "hiep-duc", "station_name": "Hiệp Đức", "warning_level_1": 26.0, "warning_level_2": 28.0, "warning_level_3": 30.0, "base_m": 21.85},
-    "cam-le": {"station_key": "cam-le", "station_name": "Cẩm Lệ", "warning_level_1": 1.0, "warning_level_2": 1.8, "warning_level_3": 2.5, "base_m": 0.56},
-    "na-hung": {"station_key": "na-hung", "station_name": "Na Hưng", "warning_level_1": 12.0, "warning_level_2": 14.0, "warning_level_3": 16.0, "base_m": 9.30},
+    "cam-le": {"station_key": "cam-le", "station_name": "Cẩm Lệ", "warning_level_1": 1.0, "warning_level_2": 2.0, "warning_level_3": 2.5, "base_m": 0.56},
 }
 
 FALLBACK_RESERVOIR_LEVELS = {
@@ -115,7 +114,7 @@ def _compute_station_level(st_key: str, dt: datetime, q_vugia: float, q_thubon: 
     base = float(meta["base_m"])
     t_hours = dt.timestamp() / 3600.0
     tidal = 0.09 * math.sin(t_hours * (2.0 * math.pi / 12.42) + len(st_key))
-    is_vugia = st_key in ("ai-nghia", "thanh-my", "hoi-khach", "cam-le", "na-hung")
+    is_vugia = st_key in ("ai-nghia", "thanh-my", "hoi-khach", "cam-le")
     q_ref = q_vugia if is_vugia else q_thubon
     runoff_delta = min(1.8, max(0.0, q_ref / 320.0))
     return round(max(0.12, base + runoff_delta + tidal), 2)

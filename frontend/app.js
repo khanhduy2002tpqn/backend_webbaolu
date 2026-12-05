@@ -93,7 +93,6 @@
     { key: 'nong-son', name: 'Nông Sơn', river: 'Thu Bồn' },
     { key: 'giao-thuy', name: 'Giao Thủy', river: 'Thu Bồn' },
     { key: 'cam-le', name: 'Cẩm Lệ', river: 'Cẩm Lệ' },
-    { key: 'na-hung', name: 'Na Hưng', river: 'Vu Gia' },
     { key: 'hiep-duc', name: 'Hiệp Đức', river: 'Thu Bồn' },
     { key: 'hoi-khach', name: 'Hội Khách', river: 'Vu Gia' },
   ];
