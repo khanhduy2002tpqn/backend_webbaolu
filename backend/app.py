@@ -90,7 +90,7 @@ recorded_videos: List[Dict[str, Any]] = [
         "id": "sim_fall_demo_02",
         "filename": "sim_fall_demo_02.webm",
         "station_id": "cam-dbt-primary",
-        "station_name": "Trạm CamIP — Điện Bàn Tây (Gò Nổi)",
+        "station_name": "Trạm CamIP — Điểm khảo sát 1 (Điện Bàn Tây)",
         "created_at": _seed_ts_1,
         "duration": 20.0,
         "fall_time_offset": 10.0,
@@ -153,7 +153,7 @@ class CommunityReportRequest(BaseModel):
 
 class TriggerSimRequest(BaseModel):
     station_id: str = "cam-dbt-primary"
-    station_name: str = "Trạm CamIP — Điện Bàn Tây (Gò Nổi)"
+    station_name: str = "Trạm CamIP — Điểm khảo sát 1 (Điện Bàn Tây)"
 
 
 def _is_edge_online() -> bool:
@@ -424,7 +424,7 @@ async def _complete_simulated_recording(incident_id: str, station_id: str, stati
 async def trigger_simulated_fall(req: TriggerSimRequest | None = None):
     global current_threat_level
     station_id = req.station_id if req else "cam-dbt-primary"
-    station_name = req.station_name if req else "Trạm CamIP — Điện Bàn Tây (Gò Nổi)"
+    station_name = req.station_name if req else "Trạm CamIP — Điểm khảo sát 1 (Điện Bàn Tây)"
 
     incident_id = f"sim_fall_{int(time.time())}"
     created_at = _vn_now_str()

@@ -295,15 +295,21 @@ def _ensure_seed_community_reports() -> List[Dict[str, Any]]:
     seed = [
         {
             "id": 101,
-            "name": "Trực ban PCTT Điện Bàn Tây (Gò Nổi)",
-            "content": "Mực nước sông Thu Bồn qua khu vực Gò Nổi – Điện Bàn Tây hiện ổn định dưới Báo động 1. Hệ thống mô phỏng CamIP đang hoạt động trực tuyến.",
+            "name": "Trực ban PCTT Điện Bàn Tây (Điểm khảo sát 1)",
+            "content": "Mực nước tại tuyến liên xã vùng trũng xã Điện Bàn Tây hiện ổn định dưới ngưỡng cảnh báo. Hệ thống CamIP AI đang hoạt động trực tuyến.",
             "created_at": (now_dt - timedelta(minutes=42)).isoformat(),
+            "lat": 15.895233,
+            "lng": 108.182299,
+            "location_label": "Điểm khảo sát 1 • Xã Điện Bàn Tây",
         },
         {
             "id": 100,
-            "name": "Anh Minh - Cầu Câu Lâu",
-            "content": "Giao thông qua cầu Câu Lâu bình thường, dòng chảy hạ du thông thoáng, chưa ghi nhận điểm ngập mặt đường.",
+            "name": "Cộng tác viên ĐT609 – Phong Thử (Điểm khảo sát 2)",
+            "content": "Giao thông qua tuyến Đường tỉnh 609 khu vực Phong Thử (gần nút giao Trạm thu phí Phong Thử) bình thường, chưa ghi nhận điểm ngập mặt đường.",
             "created_at": (now_dt - timedelta(hours=2, minutes=15)).isoformat(),
+            "lat": 15.889210,
+            "lng": 108.173016,
+            "location_label": "Điểm khảo sát 2 • ĐT609 Phong Thử",
         },
     ]
     try:
