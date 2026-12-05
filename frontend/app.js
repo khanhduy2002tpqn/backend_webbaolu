@@ -1043,6 +1043,18 @@
     }
   }
 
+  // Calibrated M1 early-warning parameters (synced with BAO_CAO_V4.docx & khkt-project-truth.json)
+  const M1_CONFIG = {
+    sourceKey: 'ai-nghia',
+    alpha: 0.92,
+    beta: -0.45,
+    tLagHours: 0.75, // 45 minutes
+    hStar: 2.80,     // Danger threshold H* at Point 1 (m)
+    horizonHours: 3.0,
+    focusHorizonHours: 2.5,
+    datumOffsetM: 6.50 - (2.80 - (-0.45)) / 0.92, // Aligns Ai Nghia BD1 (6.50m) -> H* (2.80m)
+  };
+
   function computePointForecast(key) {
     const isRes = RESERVOIRS.some((r) => r.key === key);
     const item = [...RESERVOIRS, ...RIVER_STATIONS].find((it) => it.key === key);
@@ -1050,6 +1062,20 @@
     const current = Number(row?.water_level_m);
     const hasCurrent = row?.water_level_m != null && Number.isFinite(current);
     const baseLvl = hasCurrent ? current : isRes ? (item?.normal || 200) : 1.5;
+
+    if (!hasCurrent) {
+      return {
+        current: baseLvl,
+        predicted: baseLvl,
+        diff: 0,
+        hasCurrent: false,
+        trendLabel: 'Không đủ căn cứ dự báo',
+        trendColor: '#64748B',
+        note: 'Thiếu dữ liệu hoặc chậm cập nhật — hệ thống không kết luận an toàn.',
+        isRes,
+        item,
+      };
+    }
 
     let diff = state.forecastDiffsByKey?.get(key);
     if (typeof diff !== 'number' || !Number.isFinite(diff)) {
@@ -1059,7 +1085,7 @@
         const qOut = (Number(flows.spillway) || 0) + (Number(flows.turbine) || 0);
         diff = Number(((qIn - qOut) * 0.0015).toFixed(2));
       } else {
-        diff = 0.02;
+        diff = 0.0;
       }
     }
 
@@ -1075,20 +1101,133 @@
     }
 
     let note = isRes
-      ? `MNDBT: ${item?.normal ?? '--'}m • Vận hành điều tiết bình thường`
-      : 'Dự kiến duy trì dưới ngưỡng báo động trong 2–3h tới';
+      ? `MNDBT: ${item?.normal ?? '--'}m • Theo dõi điều tiết thượng nguồn`
+      : 'Chưa dự báo đạt ngưỡng báo động trong 2–3 giờ';
     const th = state.thresholdsByKey.get(key);
     if (!isRes && th) {
       if (th.warning_level_3 != null && predicted >= Number(th.warning_level_3)) {
-        note = `Nguy cơ vượt BĐ3 (${th.warning_level_3}m) trong 2–3h tới`;
+        note = `Cảnh báo sớm: Nguy cơ vượt BĐ3 (${th.warning_level_3}m) trong 2–3 giờ`;
       } else if (th.warning_level_2 != null && predicted >= Number(th.warning_level_2)) {
-        note = `Khả năng chạm BĐ2 (${th.warning_level_2}m) trong 2–3h tới`;
+        note = `Cảnh báo sớm: Khả năng chạm BĐ2 (${th.warning_level_2}m) trong 2–3 giờ`;
       } else if (th.warning_level_1 != null && predicted >= Number(th.warning_level_1)) {
-        note = `Chú ý: Tiệm cận hoặc vượt BĐ1 (${th.warning_level_1}m)`;
+        note = `Cảnh báo sớm: Tiệm cận hoặc vượt BĐ1 (${th.warning_level_1}m)`;
       }
     }
 
-    return { current: baseLvl, predicted, diff, trendLabel, trendColor, note, isRes, item };
+    return { current: baseLvl, predicted, diff, hasCurrent: true, trendLabel, trendColor, note, isRes, item };
+  }
+
+  function evaluateSurveyPoint1M1(groupedSeries) {
+    const row = state.readingsByKey.get(M1_CONFIG.sourceKey);
+    const hSourceNow = Number(row?.water_level_m);
+    const hasData = row?.water_level_m != null && Number.isFinite(hSourceNow);
+
+    if (!hasData) {
+      return {
+        status: 'Không đủ căn cứ dự báo',
+        color: '#64748B',
+        valHtml: `-- m <small style="font-size:12px;color:#64748B">(H* = 2,80 m)</small>`,
+        advice: 'Thiếu dữ liệu hoặc chậm cập nhật từ trạm nguồn Ái Nghĩa — hệ thống không kết luận an toàn (Fail-Safe).',
+      };
+    }
+
+    // Compute upstream rise velocity v_source (m/h)
+    const series = groupedSeries?.get(M1_CONFIG.sourceKey) || [];
+    let vPerHour = 0.0;
+    if (series.length >= 2) {
+      const first = series[0];
+      const last = series[series.length - 1];
+      const t1 = Date.parse(first.observed_at || '');
+      const t2 = Date.parse(last.observed_at || '');
+      const dtH = Number.isFinite(t1) && Number.isFinite(t2) && t2 > t1 ? (t2 - t1) / 3600000 : 4.0;
+      const dh = Number(last.water_level_m) - Number(first.water_level_m);
+      if (Number.isFinite(dh) && dtH > 0.05) {
+        vPerHour = dh / dtH;
+      }
+    }
+
+    const hLocalSrc = hSourceNow - M1_CONFIG.datumOffsetM;
+    const hNow = Math.max(0, M1_CONFIG.alpha * hLocalSrc + M1_CONFIG.beta);
+    const hPred = Math.max(
+      0,
+      M1_CONFIG.alpha * (hLocalSrc + (M1_CONFIG.focusHorizonHours - M1_CONFIG.tLagHours) * vPerHour) + M1_CONFIG.beta
+    );
+
+    if (hNow >= M1_CONFIG.hStar) {
+      return {
+        status: 'Đã đạt ngưỡng H* (2,80 m)',
+        color: '#DC2626',
+        valHtml: `${hNow.toFixed(2)} m <small style="font-size:12px;color:#DC2626">(vượt H* = 2,80 m)</small>`,
+        advice: `Mực nước quy đổi tại Điểm khảo sát 1 đã đạt ngưỡng nguy hiểm H* = 2,80 m (Ái Nghĩa: ${hSourceNow.toFixed(2)} m). Kích hoạt cảnh báo và giám sát Camera AI.`,
+      };
+    }
+
+    if (vPerHour > 0.02) {
+      const reqLocalSrc = (M1_CONFIG.hStar - M1_CONFIG.beta) / M1_CONFIG.alpha;
+      const tHitHours = M1_CONFIG.tLagHours + (reqLocalSrc - hLocalSrc) / vPerHour;
+      const tHitMin = Math.round(tHitHours * 60);
+      if (tHitMin > 0 && tHitMin <= M1_CONFIG.horizonHours * 60) {
+        return {
+          status: `Cảnh báo sớm • Chạm H* sau ~${tHitMin} phút`,
+          color: tHitMin <= 75 ? '#DC2626' : '#D97706',
+          valHtml: `${hNow.toFixed(2)} m → ${hPred.toFixed(2)} m <small style="font-size:12px;color:#64748B">(H* = 2,80 m)</small>`,
+          advice: `Mô hình M1 (Ái Nghĩa ${hSourceNow.toFixed(2)} m, v = +${vPerHour.toFixed(2)} m/h, t_lag = 45 phút) dự báo vượt ngưỡng H* = 2,80 m trong 1–3 giờ tới.`,
+        };
+      }
+    }
+
+    return {
+      status: 'Chưa dự báo đạt ngưỡng trong 2–3 giờ',
+      color: '#059669',
+      valHtml: `${hNow.toFixed(2)} m → ${hPred.toFixed(2)} m <small style="font-size:12px;color:#64748B">(H* = 2,80 m)</small>`,
+      advice: `Mô hình M1 (Ái Nghĩa: ${hSourceNow.toFixed(2)} m, t_lag = 45 phút) chưa ghi nhận vượt H* = 2,80 m trong 2–3 giờ tới; tiếp tục theo dõi liên tục.`,
+    };
+  }
+
+  function evaluateSurveyPoint2Dt609() {
+    const fcAn = computePointForecast('ai-nghia');
+    const fcGt = computePointForecast('giao-thuy');
+    if (!fcAn.hasCurrent && !fcGt.hasCurrent) {
+      return {
+        status: 'Không đủ căn cứ dự báo',
+        color: '#64748B',
+        valHtml: `-- m <small style="font-size:12px;color:#64748B">(Ái Nghĩa / Giao Thủy)</small>`,
+        advice: 'Thiếu dữ liệu từ trạm Ái Nghĩa và Giao Thủy — hệ thống không kết luận an toàn (Fail-Safe).',
+      };
+    }
+
+    const thAn = state.thresholdsByKey.get('ai-nghia');
+    const thGt = state.thresholdsByKey.get('giao-thuy');
+    const evAn = evaluateStationWarning(fcAn.current, thAn);
+    const evGt = evaluateStationWarning(fcGt.current, thGt);
+    const predAn = evaluateStationWarning(fcAn.predicted, thAn);
+    const predGt = evaluateStationWarning(fcGt.predicted, thGt);
+    const maxNow = Math.max(evAn.severity, evGt.severity);
+    const maxPred = Math.max(predAn.severity, predGt.severity);
+
+    const summaryVal = `ÁN ${fcAn.current.toFixed(2)}m • GT ${fcGt.current.toFixed(2)}m`;
+    if (maxNow >= 1) {
+      return {
+        status: `Đã chạm ngưỡng BĐ${maxNow} • Theo dõi ngập ĐT609`,
+        color: maxNow >= 2 ? '#DC2626' : '#D97706',
+        valHtml: `${summaryVal} <small style="font-size:12px;color:#DC2626">(BĐ${maxNow})</small>`,
+        advice: 'Trạm tham chiếu Ái Nghĩa / Giao Thủy đã đạt ngưỡng báo động. Kiểm tra ngập mặt đường ĐT609 khu vực Phong Thử qua Camera AI và tin cộng đồng.',
+      };
+    }
+    if (maxPred >= 1) {
+      return {
+        status: `Cảnh báo sớm • Tiệm cận BĐ${maxPred} trong 2–3 giờ`,
+        color: '#D97706',
+        valHtml: `${summaryVal} <small style="font-size:12px;color:#D97706">(xu thế tăng)</small>`,
+        advice: `Dự báo 2–3 giờ tới mực nước Ái Nghĩa (${fcAn.predicted.toFixed(2)} m) / Giao Thủy (${fcGt.predicted.toFixed(2)} m) tiệm cận BĐ${maxPred}; theo dõi tuyến ĐT609 Phong Thử.`,
+      };
+    }
+    return {
+      status: 'Chưa dự báo đạt ngưỡng trong 2–3 giờ',
+      color: '#059669',
+      valHtml: `${summaryVal} <small style="font-size:12px;color:#64748B">(dưới BĐ1: 6,5 m)</small>`,
+      advice: 'Theo dõi theo mốc BĐ1–BĐ3 chính thức của trạm Ái Nghĩa và Giao Thủy trên bản đồ GIS; chưa ghi nhận vượt ngưỡng trong 2–3 giờ tới.',
+    };
   }
 
   async function openStationDetailModal(key) {
@@ -1236,30 +1375,24 @@
         </div>`;
       });
 
-      const diffHd = state.forecastDiffsByKey.get('hiep-duc') ?? 0;
-      const diffHk = state.forecastDiffsByKey.get('hoi-khach') ?? 0;
-      const estChange = Number((((diffHd + diffHk) / 2) * 0.7).toFixed(2));
-      let dbtStatus = 'Ổn định / An toàn';
-      let dbtColor = '#059669';
-      let dbtAdvice = 'Mực nước thượng nguồn Hiệp Đức & Hội Khách ổn định. Khu vực Gò Nổi – Điện Bàn Tây an toàn trong 2–3h tới.';
-      if (estChange > 0.1) {
-        dbtStatus = `Nước dâng +${estChange.toFixed(2)}m (Trễ 1–1.5h)`;
-        dbtColor = '#D97706';
-        dbtAdvice = 'Thượng nguồn đang dâng, dự kiến 1–1.5h nữa nước dồn về Điện Bàn Tây.';
-      } else if (estChange < -0.1) {
-        dbtStatus = `Nước rút ${estChange.toFixed(2)}m`;
-        dbtColor = '#0284C7';
-        dbtAdvice = 'Nhịp lũ thượng nguồn đang giảm, mực nước Điện Bàn Tây rút dần.';
-      }
+      const p1 = evaluateSurveyPoint1M1(grouped);
+      const p2 = evaluateSurveyPoint2Dt609();
 
-      const dbtCardHtml = `<div class="fc-card special-dbt" data-open-detail="cau-lau">
-        <div class="fc-name">Khu vực Điện Bàn Tây (Gò Nổi)</div>
-        <div class="fc-trend" style="color:${dbtColor}">${escapeHtml(dbtStatus)}</div>
-        <div class="fc-val mono">${estChange >= 0 ? '+' : ''}${estChange.toFixed(2)} m <small style="font-size:12px;color:#64748B">(dự kiến 2–3h)</small></div>
-        <div class="fc-note">${escapeHtml(dbtAdvice)}</div>
+      const dbtCard1Html = `<div class="fc-card special-dbt" data-open-detail="ai-nghia">
+        <div class="fc-name">Điểm khảo sát 1 • Xã Điện Bàn Tây (Mô hình M1)</div>
+        <div class="fc-trend" style="color:${p1.color}">${escapeHtml(p1.status)}</div>
+        <div class="fc-val mono">${p1.valHtml}</div>
+        <div class="fc-note">${escapeHtml(p1.advice)}</div>
       </div>`;
 
-      grid.innerHTML = dbtCardHtml + stationCardsHtml.join('');
+      const dbtCard2Html = `<div class="fc-card special-dbt" data-open-detail="ai-nghia">
+        <div class="fc-name">Điểm khảo sát 2 • ĐT609 Phong Thử</div>
+        <div class="fc-trend" style="color:${p2.color}">${escapeHtml(p2.status)}</div>
+        <div class="fc-val mono">${p2.valHtml}</div>
+        <div class="fc-note">${escapeHtml(p2.advice)}</div>
+      </div>`;
+
+      grid.innerHTML = dbtCard1Html + dbtCard2Html + stationCardsHtml.join('');
 
       $$('[data-open-detail]', grid).forEach((card) => {
         card.addEventListener('click', () => {
