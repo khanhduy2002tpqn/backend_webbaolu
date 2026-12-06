@@ -328,7 +328,6 @@
         <div class="tabs">
           <button class="tab active" data-filter="lora" type="button">Chỉ từ LoRa</button>
           <button class="tab" data-filter="all" type="button">Tất cả</button>
-          <button class="tab" data-filter="real" type="button">Sự cố thật</button>
         </div>
       </div>
       <div id="alertGrid" class="alert-grid"></div>
@@ -509,7 +508,6 @@
 
     function getFilteredAlerts() {
       if (currentFilter === "lora") return allAlerts.filter(isLoraAlert);
-      if (currentFilter === "real") return allAlerts.filter((a) => !a.is_test && !a.simulation);
       return allAlerts;
     }
 
@@ -536,7 +534,7 @@
             </div>
             <div class="alert-body">
               <div class="top-row">
-                <span class="badge ${a.is_test ? "test" : "real"}">${a.is_test ? "TEST" : "FALL THẬT"}</span>
+                <span class="badge real">CẢNH BÁO</span>
                 <span class="time">${escapeHtml(conf)}</span>
               </div>
               <div class="time">${escapeHtml(a.timestamp || "--")}</div>

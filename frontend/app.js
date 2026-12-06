@@ -239,6 +239,12 @@
     return `${wsBase}/ws/alerts`;
   }
 
+  function edgeDirectBase() {
+    const t = (state.camStatus?.raspi_tunnel_url || '').trim().replace(/\/+$/, '');
+    if (!t) return '';
+    return t;
+  }
+
   function resolveCamAssetUrl(pathOrUrl) {
     if (!pathOrUrl) return '';
     if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:')) return pathOrUrl;
@@ -1852,7 +1858,7 @@
     if (!feedEl) return;
 
     if (!state.videos.length && !state.alerts.length) {
-      feedEl.innerHTML = '<div class="empty-msg">Chưa có sự cố té nước nào. Nhấn <strong>"⚡ Giả Lập Té Nước (Test 20s)"</strong> để kiểm thử chu trình báo động &amp; ghi hình!</div>';
+      feedEl.innerHTML = '<div class="empty-msg">Chưa ghi nhận sự cố té nước nào.</div>';
       return;
     }
 
@@ -1861,8 +1867,8 @@
     feedEl.innerHTML = items
       .map((v) => {
         const snap = resolveCamAssetUrl(v.snapshot_url);
-        const badgeTxt = v.is_test ? 'THỬ NGHIỆM' : 'SỰ CỐ THẬT';
-        const badgeColor = v.is_test ? '#F59E0B' : '#EF4444';
+        const badgeTxt = 'SỰ CỐ';
+        const badgeColor = '#EF4444';
         return `<article class="cam-feed-card">
           <div class="cam-feed-top">
             ${
@@ -1897,16 +1903,10 @@
     const grid = $('videoVaultGrid');
     if (!grid) return;
 
-    const realCount = state.videos.filter((v) => !v.is_test).length;
-    const testCount = state.videos.filter((v) => v.is_test).length;
     if ($('cntAllVids')) $('cntAllVids').textContent = String(state.videos.length);
-    if ($('cntRealVids')) $('cntRealVids').textContent = String(realCount);
-    if ($('cntTestVids')) $('cntTestVids').textContent = String(testCount);
 
     const q = state.videoSearch.trim().toLowerCase();
     const filtered = state.videos.filter((v) => {
-      if (state.videoFilter === 'real' && v.is_test) return false;
-      if (state.videoFilter === 'test' && !v.is_test) return false;
       if (q) {
         return (
           String(v.filename || '').toLowerCase().includes(q) ||
@@ -2094,6 +2094,18 @@
       if (Array.isArray(payload.water_zone) && payload.water_zone.length >= 3) {
         state.waterZone = payload.water_zone;
         if (!state.zoneDraft.length) {
+          state.zoneDraft = payload.water_zone.map((pt) => [Number(pt[0]), Number(pt[1])]);
+        }
+        renderLiveZoneSvgOverlay();
+        renderZoneStudioCanvas();
+      }
+      return;
+    }
+
+    if (payload.type === 'WATER_ZONE_UPDATED') {
+      if (Array.isArray(payload.water_zone) && payload.water_zone.length >= 3) {
+        state.waterZone = payload.water_zone;
+        if (state.draggingVertexIdx < 0) {
           state.zoneDraft = payload.water_zone.map((pt) => [Number(pt[0]), Number(pt[1])]);
         }
         renderLiveZoneSvgOverlay();
@@ -2348,7 +2360,8 @@
       state.zoneBgImage = null;
       renderZoneStudioCanvas();
     };
-    img.src = `${camApiBase()}/api/frame?raw=true&t=${Date.now()}`;
+    const frameBase = edgeDirectBase() || camApiBase();
+    img.src = `${frameBase}/api/frame?raw=true&t=${Date.now()}`;
   }
 
   function renderZoneStudioCanvas() {
@@ -2503,13 +2516,35 @@
   async function runAiAutoDetectWaterZone() {
     $('zoneScanOverlay')?.classList.remove('hidden');
     try {
-      const res = await camFetchJson('/api/config/water-zone/auto-detect', { method: 'POST' });
+      const edgeBase = edgeDirectBase();
+      let res = null;
+      if (edgeBase && edgeBase !== camApiBase()) {
+        try {
+          const edgeResp = await fetch(`${edgeBase}/api/config/water-zone/auto-detect`, { method: 'POST' });
+          if (edgeResp.ok) {
+            res = await edgeResp.json();
+          }
+        } catch {
+          // fallback to cloud below
+        }
+      }
+      if (!res) {
+        res = await camFetchJson('/api/config/water-zone/auto-detect', { method: 'POST' });
+      }
       if (Array.isArray(res?.points) && res.points.length >= 3) {
-        state.waterZone = res.points;
-        state.zoneDraft = res.points.map((p) => [Number(p[0]), Number(p[1])]);
+        const cleanPts = res.points.map((p) => [Number(p[0]), Number(p[1])]);
+        state.waterZone = cleanPts;
+        state.zoneDraft = cleanPts.map((p) => [...p]);
+        // Đảm bảo Cloud cũng lưu bản mới nhất
+        if (edgeBase && edgeBase !== camApiBase()) {
+          camFetchJson('/api/config/water-zone', {
+            method: 'POST',
+            body: JSON.stringify({ points: cleanPts, source: 'edge' }),
+          }).catch(() => {});
+        }
         renderLiveZoneSvgOverlay();
         renderZoneStudioCanvas();
-        showToast(res.message || `✨ AI đã phát hiện vùng mặt nước (${res.points.length} đỉnh)!`, 'success');
+        showToast(res.message || `✨ AI đã phát hiện vùng mặt nước (${cleanPts.length} đỉnh)!`, 'success');
       } else {
         showToast(res?.message || 'AI chưa nhận diện rõ mặt nước, bạn có thể chấm đỉnh thủ công.', 'info');
       }
@@ -2525,15 +2560,46 @@
       showToast('Vùng nước cần tối thiểu 3 đỉnh để tạo đa giác khép kín!', 'error');
       return;
     }
+    const cleanPts = state.zoneDraft.map((p) => [
+      Number(Number(p[0]).toFixed(4)),
+      Number(Number(p[1]).toFixed(4)),
+    ]);
     try {
+      const edgeBase = edgeDirectBase();
+      let edgeSyncedDirectly = false;
+      if (edgeBase && edgeBase !== camApiBase()) {
+        try {
+          const edgeResp = await fetch(`${edgeBase}/api/config/water-zone`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ points: cleanPts }),
+          });
+          edgeSyncedDirectly = edgeResp.ok;
+        } catch {
+          edgeSyncedDirectly = false;
+        }
+      }
+
       const res = await camFetchJson('/api/config/water-zone', {
         method: 'POST',
-        body: JSON.stringify({ points: state.zoneDraft }),
+        body: JSON.stringify({
+          points: cleanPts,
+          source: edgeSyncedDirectly ? 'edge' : 'web',
+        }),
       });
-      state.waterZone = state.zoneDraft.map((p) => [...p]);
+      const savedPts = Array.isArray(res?.points) && res.points.length >= 3 ? res.points : cleanPts;
+      state.waterZone = savedPts.map((p) => [Number(p[0]), Number(p[1])]);
+      state.zoneDraft = savedPts.map((p) => [Number(p[0]), Number(p[1])]);
       renderLiveZoneSvgOverlay();
+      renderZoneStudioCanvas();
+      if ($('hudZoneInfo')) $('hudZoneInfo').textContent = `Vùng nước: ${state.waterZone.length} đỉnh`;
       pollCamIpStatus();
-      showToast(res?.message || '💾 Đã lưu vùng nước nguy hiểm lên máy chủ AI!', 'success');
+      showToast(
+        edgeSyncedDirectly
+          ? '💾 Đã lưu vùng nước trực tiếp lên trạm RasPi & Cloud!'
+          : res?.message || '💾 Đã lưu vùng nước lên Cloud (tự đồng bộ xuống RasPi)!',
+        'success'
+      );
     } catch (err) {
       showToast('Lỗi lưu vùng nước: ' + err.message, 'error');
     }
@@ -2553,9 +2619,7 @@
     $('playerLoading')?.classList.remove('hidden');
 
     if ($('playerTitle')) {
-      $('playerTitle').textContent = videoItem.is_test
-        ? 'Video Giả Lập Sự Cố Té Nước (20s)'
-        : 'Video Sự Cố Té Nước Thực Tế (20s)';
+      $('playerTitle').textContent = 'Video Sự Cố Té Nước (20s)';
     }
     if ($('playerTimestamp')) {
       $('playerTimestamp').textContent = `${videoItem.created_at || ''} • ${videoItem.filename || ''}`;
@@ -2740,15 +2804,6 @@
     }
   }
 
-  async function triggerSimulatedFallTest() {
-    try {
-      showToast('⚡ Đang kích hoạt giả lập té nước & ghi video 20s...', 'info');
-      await camFetchJson('/api/test/trigger-fall', { method: 'POST' });
-    } catch (err) {
-      showToast('Lỗi kích hoạt giả lập: ' + err.message, 'error');
-    }
-  }
-
   function captureStreamSnapshot() {
     const url = `${camApiBase()}/api/frame?raw=false&t=${Date.now()}`;
     const a = document.createElement('a');
@@ -2901,7 +2956,6 @@
       if (!document.fullscreenElement) box.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});
     });
-    $('btnTriggerTestFall')?.addEventListener('click', triggerSimulatedFallTest);
     $('btnRefreshCamData')?.addEventListener('click', refreshCamIpData);
 
     // Video Vault filters & search
@@ -2939,14 +2993,6 @@
       $('btnToggleCodeVis').textContent = isPwd ? 'Ẩn' : 'Hiện';
     });
     $('formCameraConfig')?.addEventListener('submit', saveCameraConfigForm);
-
-    $('btnTestSiren')?.addEventListener('click', () => {
-      state.muted = false;
-      updateMuteUi();
-      startEmergencySiren();
-      showToast('🔊 Đang phát thử còi báo động khẩn cấp trong 2.5 giây...', 'info');
-      setTimeout(stopEmergencySiren, 2500);
-    });
 
     $('btnEnablePush')?.addEventListener('click', async () => {
       if (!('Notification' in window)) {

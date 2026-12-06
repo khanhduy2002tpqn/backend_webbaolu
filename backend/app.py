@@ -21,6 +21,7 @@ import hydrology_service
 VN_TZ = timezone(timedelta(hours=7))
 EDGE_CACHE_FILE = "/tmp/camip_raspi_edge_state.json"
 ALERTS_CACHE_FILE = "/tmp/camip_alerts_cache.json"
+WATER_ZONE_CACHE_FILE = "/tmp/camip_water_zone_state.json"
 COLLECT_INTERVAL_SECONDS = 90.0
 
 collected_data_cache: Dict[str, Any] = {
@@ -56,8 +57,43 @@ water_zone_points: List[Tuple[float, float]] = [
     (0.96, 0.94),
     (0.04, 0.94),
 ]
+water_zone_version: int = 0
+water_zone_pending_edge_sync: bool = False
 current_threat_level: str = "SAFE"
 active_websockets: List[WebSocket] = []
+
+
+def _normalize_water_points(points: List[Tuple[float, float]]) -> List[Tuple[float, float]]:
+    return [
+        (round(max(0.0, min(1.0, float(x))), 4), round(max(0.0, min(1.0, float(y))), 4))
+        for x, y in points
+    ]
+
+
+def _save_water_zone_cache() -> None:
+    try:
+        with open(WATER_ZONE_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump({
+                "points": water_zone_points,
+                "version": water_zone_version,
+                "pending_edge_sync": water_zone_pending_edge_sync,
+                "updated_at": _vn_now_str(),
+            }, f)
+    except Exception:
+        pass
+
+
+if os.path.exists(WATER_ZONE_CACHE_FILE):
+    try:
+        with open(WATER_ZONE_CACHE_FILE, "r", encoding="utf-8") as f:
+            _wz_cache = json.load(f)
+        _pts = _wz_cache.get("points")
+        if isinstance(_pts, list) and len(_pts) >= 3:
+            water_zone_points = _normalize_water_points(_pts)
+            water_zone_version = int(_wz_cache.get("version", 0))
+            water_zone_pending_edge_sync = bool(_wz_cache.get("pending_edge_sync", False))
+    except Exception:
+        pass
 
 # Trạng thái đăng ký động của mạch Raspberry Pi ngoài hiện trường
 edge_station_state: Dict[str, Any] = {
@@ -136,11 +172,13 @@ class EdgeRegisterRequest(BaseModel):
     cpu_temp_c: Optional[float] = None
     threat_level: str = "SAFE"
     water_zone: Optional[List[Tuple[float, float]]] = None
+    water_zone_version: Optional[int] = None
     timestamp: Optional[str] = None
 
 
 class WaterZoneRequest(BaseModel):
     points: List[Tuple[float, float]]
+    source: Optional[str] = "web"
 
 
 class CommunityReportRequest(BaseModel):
@@ -198,7 +236,7 @@ def health_check():
 
 @app.post("/api/edge/register")
 async def register_edge_station(req: EdgeRegisterRequest):
-    global current_threat_level, water_zone_points
+    global current_threat_level, water_zone_points, water_zone_pending_edge_sync
     prev_url = edge_station_state.get("tunnel_url", "")
     clean_tunnel = req.tunnel_url.strip().rstrip("/")
 
@@ -217,8 +255,17 @@ async def register_edge_station(req: EdgeRegisterRequest):
         "updated_at": _vn_now_str(),
     })
     current_threat_level = req.threat_level or "SAFE"
-    if req.water_zone and len(req.water_zone) >= 3:
-        water_zone_points = [(float(p[0]), float(p[1])) for p in req.water_zone]
+    incoming_zone = _normalize_water_points(req.water_zone) if req.water_zone and len(req.water_zone) >= 3 else None
+    if water_zone_pending_edge_sync:
+        if (
+            (req.water_zone_version is not None and req.water_zone_version >= water_zone_version)
+            or (incoming_zone is not None and incoming_zone == water_zone_points)
+        ):
+            water_zone_pending_edge_sync = False
+            _save_water_zone_cache()
+    elif incoming_zone is not None and incoming_zone != water_zone_points:
+        water_zone_points = incoming_zone
+        _save_water_zone_cache()
 
     try:
         with open(EDGE_CACHE_FILE, "w", encoding="utf-8") as f:
@@ -234,7 +281,13 @@ async def register_edge_station(req: EdgeRegisterRequest):
             "timestamp": _vn_now_str(),
         })
 
-    return {"status": "SUCCESS", "raspi_online": True, "tunnel_url": edge_station_state["tunnel_url"]}
+    return {
+        "status": "SUCCESS",
+        "raspi_online": True,
+        "tunnel_url": edge_station_state["tunnel_url"],
+        "desired_water_zone": water_zone_points if water_zone_pending_edge_sync else None,
+        "water_zone_version": water_zone_version,
+    }
 
 
 @app.get("/api/edge/info")
@@ -354,19 +407,48 @@ def get_status():
 
 
 @app.post("/api/config/water-zone")
-def save_water_zone(req: WaterZoneRequest):
-    global water_zone_points
+async def save_water_zone(req: WaterZoneRequest):
+    global water_zone_points, water_zone_version, water_zone_pending_edge_sync
     if len(req.points) < 3:
         raise HTTPException(status_code=400, detail="Đa giác vùng nước cần ít nhất 3 đỉnh")
-    water_zone_points = [(round(float(x), 3), round(float(y), 3)) for x, y in req.points]
-    return {"status": "SUCCESS", "points": water_zone_points}
+    water_zone_points = _normalize_water_points(req.points)
+    water_zone_version += 1
+    water_zone_pending_edge_sync = (req.source or "web") != "edge"
+    _save_water_zone_cache()
+    await broadcast_ws({
+        "type": "WATER_ZONE_UPDATED",
+        "water_zone": water_zone_points,
+        "version": water_zone_version,
+        "timestamp": _vn_now_str(),
+    })
+    return {
+        "status": "SUCCESS",
+        "message": "Đã lưu vùng nước thành công!",
+        "points": water_zone_points,
+        "version": water_zone_version,
+        "pending_edge_sync": water_zone_pending_edge_sync,
+    }
 
 
 @app.post("/api/config/water-zone/auto-detect")
-def auto_detect_water_zone():
-    global water_zone_points
-    water_zone_points = [(0.06, 0.45), (0.38, 0.43), (0.68, 0.44), (0.95, 0.46), (0.97, 0.95), (0.03, 0.95)]
-    return {"status": "SUCCESS", "points": water_zone_points}
+async def auto_detect_water_zone():
+    global water_zone_points, water_zone_version, water_zone_pending_edge_sync
+    water_zone_points = _normalize_water_points([(0.06, 0.45), (0.38, 0.43), (0.68, 0.44), (0.95, 0.46), (0.97, 0.95), (0.03, 0.95)])
+    water_zone_version += 1
+    water_zone_pending_edge_sync = True
+    _save_water_zone_cache()
+    await broadcast_ws({
+        "type": "WATER_ZONE_UPDATED",
+        "water_zone": water_zone_points,
+        "version": water_zone_version,
+        "timestamp": _vn_now_str(),
+    })
+    return {
+        "status": "SUCCESS",
+        "points": water_zone_points,
+        "version": water_zone_version,
+        "pending_edge_sync": water_zone_pending_edge_sync,
+    }
 
 
 @app.get("/api/alerts")

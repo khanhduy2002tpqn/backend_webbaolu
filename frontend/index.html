@@ -417,7 +417,6 @@
                 <button type="button" id="btnToggleZoneSvg" class="cam-act-btn">Hiện viền vùng</button>
                 <button type="button" id="btnCaptureSnapshot" class="cam-act-btn">Chụp ảnh</button>
                 <button type="button" id="btnFullscreenStream" class="cam-act-btn">Toàn màn hình</button>
-                <button type="button" id="btnTriggerTestFall" class="cam-act-btn danger">Kiểm tra sự cố (20s)</button>
               </div>
             </div>
 
@@ -449,8 +448,6 @@
           <div class="cam-vault-toolbar">
             <div class="filter-pills">
               <button type="button" class="v-chip active" data-vfilter="all">Tất cả (<span id="cntAllVids">0</span>)</button>
-              <button type="button" class="v-chip" data-vfilter="real">Sự cố (<span id="cntRealVids">0</span>)</button>
-              <button type="button" class="v-chip" data-vfilter="test">Thử nghiệm (<span id="cntTestVids">0</span>)</button>
             </div>
             <input type="search" id="inpSearchVideos" class="dark-input-sm" placeholder="Tìm theo tên hoặc ngày giờ..." />
           </div>
@@ -537,10 +534,9 @@
             </form>
 
             <div class="glass-subcard">
-              <h3>Còi báo động &amp; Máy chủ</h3>
-              <p class="card-sub">Kiểm tra âm thanh và địa chỉ máy chủ backend</p>
+              <h3>Thông báo &amp; Máy chủ</h3>
+              <p class="card-sub">Bật thông báo trình duyệt và cấu hình địa chỉ máy chủ backend</p>
               <div class="btn-row" style="margin:14px 0">
-                <button type="button" id="btnTestSiren" class="btn-top-ghost">Thử còi</button>
                 <button type="button" id="btnEnablePush" class="btn-top-ghost">Thông báo trình duyệt</button>
               </div>
               <form id="formServerHost">
