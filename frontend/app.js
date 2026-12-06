@@ -100,24 +100,24 @@
   // CamIP AI Camera Stations on Google Maps (Clicking online/configured cam opens CamIP AI Modal)
   const CAMIP_CAMERAS = [
     {
-      id: 'cam-dbt-primary',
-      name: 'Trạm CamIP — Điểm khảo sát 1 (Nghĩa trang liệt sĩ xã Điện Thọ)',
-      shortLabel: 'CamIP Điểm 1 • Nghĩa trang liệt sĩ xã Điện Thọ',
-      lat: 15.895233,
-      lng: 108.182299,
-      area: 'Nghĩa trang liệt sĩ xã Điện Thọ • Điện Bàn Tây',
-      desc: 'Điểm khảo sát chính — Camera AI giám sát vùng ngập và ghi hình sự cố 20s',
+      id: 'cam-dbt-dt609',
+      name: 'Trạm CamIP — Điểm khảo sát 2 (ĐT609 Phong Thử)',
+      shortLabel: 'CamIP Điểm 2 • ĐT609 Phong Thử',
+      lat: 15.889210,
+      lng: 108.173016,
+      area: 'Đường tỉnh 609 • Khu vực Phong Thử, Điện Bàn Tây',
+      desc: 'Điểm khảo sát chính — Camera AI giám sát ngập mặt đường ĐT609 và ghi hình sự cố 20s',
       primary: true,
       hasLiveCam: true,
     },
     {
-      id: 'cam-dbt-dt609',
-      name: 'Điểm khảo sát 2 (ĐT609 Phong Thử)',
-      shortLabel: 'Điểm 2 • ĐT609 Phong Thử',
-      lat: 15.889210,
-      lng: 108.173016,
-      area: 'Đường tỉnh 609 • Khu vực Phong Thử, Điện Bàn Tây',
-      desc: 'Điểm khảo sát ngập mặt đường ĐT609 (không kết nối Camera AI)',
+      id: 'cam-dbt-primary',
+      name: 'Điểm khảo sát 1 (Nghĩa trang liệt sĩ xã Điện Thọ)',
+      shortLabel: 'Điểm 1 • Nghĩa trang liệt sĩ xã Điện Thọ',
+      lat: 15.895233,
+      lng: 108.182299,
+      area: 'Nghĩa trang liệt sĩ xã Điện Thọ • Điện Bàn Tây',
+      desc: 'Điểm khảo sát vùng ngập Nghĩa trang liệt sĩ xã Điện Thọ (không kết nối Camera AI)',
       primary: false,
       hasLiveCam: false,
     },
@@ -2127,7 +2127,7 @@
       if ($('emgMetaBadge')) $('emgMetaBadge').textContent = `AI ${confPct}`;
       if ($('emgMessage')) {
         $('emgMessage').textContent =
-          payload.message || 'Phát hiện người rơi xuống vùng nước tại Trạm CamIP Nghĩa trang liệt sĩ xã Điện Thọ — đang ghi tiếp 10s sau sự cố!';
+          payload.message || 'Phát hiện người rơi xuống vùng nước tại Trạm CamIP Điểm khảo sát 2 (ĐT609 Phong Thử) — đang ghi tiếp 10s sau sự cố!';
       }
       $('emergencyAlertBar')?.classList.remove('hidden');
 
@@ -2323,7 +2323,7 @@
   function triggerBrowserNotification(payload) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     try {
-      const n = new Notification('🚨 CẢNH BÁO CAMIP NGHĨA TRANG LIỆT SĨ XÃ ĐIỆN THỌ!', {
+      const n = new Notification('🚨 CẢNH BÁO CAMIP ĐIỂM KHẢO SÁT 2 (ĐT609 PHONG THỬ)!', {
         body: payload.message || 'Phát hiện người rơi xuống vùng nước nguy hiểm!',
         icon: '/web/icon.svg',
       });
