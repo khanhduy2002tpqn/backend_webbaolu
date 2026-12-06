@@ -245,6 +245,22 @@
     return t;
   }
 
+  async function edgeFetchJson(path, options = {}) {
+    const base = edgeDirectBase() || camApiBase();
+    const res = await fetch(`${base}${path}`, {
+      ...options,
+      headers: {
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(errText || `HTTP ${res.status}`);
+    }
+    return res.json();
+  }
+
   function resolveCamAssetUrl(pathOrUrl) {
     if (!pathOrUrl) return '';
     if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:')) return pathOrUrl;
@@ -2792,7 +2808,7 @@
     }
 
     try {
-      const res = await camFetchJson('/api/config/camera', {
+      const res = await edgeFetchJson('/api/config/camera', {
         method: 'POST',
         body: JSON.stringify({ ip, safety_code, port, subtype }),
       });
@@ -2805,7 +2821,8 @@
   }
 
   function captureStreamSnapshot() {
-    const url = `${camApiBase()}/api/frame?raw=false&t=${Date.now()}`;
+    const base = edgeDirectBase() || camApiBase();
+    const url = `${base}/api/frame?raw=false&t=${Date.now()}`;
     const a = document.createElement('a');
     a.href = url;
     a.download = `camip_snapshot_${Date.now()}.jpg`;
@@ -2926,16 +2943,25 @@
     });
     $('btnCamGoZoneTab')?.addEventListener('click', () => switchCamSubTab('zone'));
     $('btnFlipCamera180')?.addEventListener('click', async () => {
-      const curFlip = Boolean(state.camStatus?.camera_diagnostics?.vflip);
-      const nextFlip = !curFlip;
       try {
-        await camFetchJson('/api/config/camera', {
+        let curFlip = Boolean(state.cameraFlipped);
+        try {
+          const edgeStatus = await edgeFetchJson('/api/status');
+          if (typeof edgeStatus?.camera_diagnostics?.vflip === 'boolean') {
+            curFlip = edgeStatus.camera_diagnostics.vflip;
+          }
+        } catch {
+          // fallback to local state
+        }
+        const nextFlip = !curFlip;
+        const res = await edgeFetchJson('/api/config/camera', {
           method: 'POST',
           body: JSON.stringify({ hflip: nextFlip, vflip: nextFlip }),
         });
+        state.cameraFlipped = Boolean(res?.diagnostics?.vflip ?? nextFlip);
         await pollCamIpStatus();
         showToast(
-          nextFlip ? '🔄 Đã xoay xuôi khung hình Camera 180°!' : '🔄 Đã trả khung hình Camera về chiều gốc!',
+          state.cameraFlipped ? '🔄 Đã xoay xuôi khung hình Camera 180°!' : '🔄 Đã trả khung hình Camera về chiều gốc!',
           'success'
         );
       } catch (e) {
