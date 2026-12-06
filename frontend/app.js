@@ -287,19 +287,8 @@
     return `${mm}:${ss}`;
   }
 
-  function showToast(message, type = 'info') {
-    const wrap = $('toastContainer');
-    if (!wrap) return;
-    const el = document.createElement('div');
-    el.className = `toast-item ${type}`;
-    el.textContent = message;
-    wrap.appendChild(el);
-    setTimeout(() => {
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(6px)';
-      el.style.transition = 'all 0.22s ease';
-      setTimeout(() => el.remove(), 240);
-    }, 3600);
+  function showToast(_message, _type = 'info') {
+    // Đã tắt thông báo toast nổi ở góc phải
   }
 
   function startSystemClock() {
