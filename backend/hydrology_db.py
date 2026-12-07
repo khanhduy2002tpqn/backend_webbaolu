@@ -40,12 +40,17 @@ class HydrologyDatabase:
         self.database_url = (database_url or os.environ.get("DATABASE_URL") or "").strip()
         self._lock = threading.Lock()
         self._pg_driver = None
+        self._pg_init_error: Optional[str] = None
         self._backend = "sqlite"
 
         if self.database_url.startswith(("postgres://", "postgresql://")):
             self._pg_driver = self._try_import_pg()
             if self._pg_driver is not None:
                 self._backend = "postgres"
+            else:
+                self._pg_init_error = "psycopg/psycopg2 not installed"
+        elif self.database_url:
+            self._pg_init_error = "DATABASE_URL must start with postgresql:// or postgres://"
 
         if self._backend == "sqlite":
             os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
@@ -115,6 +120,7 @@ class HydrologyDatabase:
                         conn.close()
                     return
                 except Exception as exc:
+                    self._pg_init_error = str(exc)[:300]
                     print(f"[HydrologyDB] PostgreSQL init failed ({exc}), falling back to SQLite")
                     self._backend = "sqlite"
                     os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
@@ -316,6 +322,8 @@ class HydrologyDatabase:
                         cnt, min_ts, max_ts = cur.fetchone()
                     return {
                         "backend": "postgres",
+                        "database_url_configured": bool(self.database_url),
+                        "pg_driver": self._pg_driver[0] if self._pg_driver else None,
                         "total_rows": int(cnt or 0),
                         "oldest_observed_at": min_ts,
                         "newest_observed_at": max_ts,
@@ -332,6 +340,9 @@ class HydrologyDatabase:
                 cnt, min_ts, max_ts = cur.fetchone()
                 return {
                     "backend": "sqlite",
+                    "database_url_configured": bool(self.database_url),
+                    "pg_driver": self._pg_driver[0] if self._pg_driver else None,
+                    "pg_init_error": self._pg_init_error,
                     "db_path": self.db_path,
                     "total_rows": int(cnt or 0),
                     "oldest_observed_at": min_ts,
