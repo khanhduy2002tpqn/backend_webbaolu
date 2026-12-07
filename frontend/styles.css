@@ -1118,7 +1118,9 @@ button, input, select, textarea {
   white-space: nowrap;
 }
 
-.st-badge.safe { background: #D1FAE5; color: #047857; }
+.st-badge.safe,
+.st-badge.ok { background: #D1FAE5; color: #047857; }
+.st-badge.unknown { background: #E2E8F0; color: #475569; }
 .st-badge.bd1 { background: #FEF3C7; color: #B45309; }
 .st-badge.bd2 { background: #FFEDD5; color: #C2410C; }
 .st-badge.bd3,

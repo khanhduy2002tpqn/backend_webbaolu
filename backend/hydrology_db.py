@@ -1,0 +1,367 @@
+"""
+Persistent Hydrology Time-Series Database (SQLite + optional PostgreSQL).
+- Mặc định lưu trực tiếp vào SQLite (WAL mode) để giữ lịch sử mực nước xuyên suốt nhiều ngày/tháng,
+  không bị mất hay reset khi qua ngày hoặc khởi động lại server.
+- Nếu có biến môi trường DATABASE_URL (PostgreSQL: Render Postgres / Neon / Supabase Postgres)
+  và thư viện psycopg/psycopg2 được cài đặt, hệ thống tự động dùng PostgreSQL để bền vững trên Cloud.
+"""
+
+import json
+import os
+import sqlite3
+import threading
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+VN_TZ = timezone(timedelta(hours=7))
+
+
+def _normalize_iso_utc(raw_ts: Any) -> Tuple[str, int]:
+    """Chuẩn hóa timestamp về (ISO-8601 +07:00, epoch_seconds) để sắp xếp & truy vấn chính xác."""
+    s = str(raw_ts or "").strip()
+    dt: Optional[datetime] = None
+    if s:
+        try:
+            iso = s.replace("Z", "+00:00")
+            dt = datetime.fromisoformat(iso)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=VN_TZ)
+        except Exception:
+            dt = None
+    if dt is None:
+        dt = datetime.now(VN_TZ)
+    dt_vn = dt.astimezone(VN_TZ)
+    return dt_vn.isoformat(), int(dt_vn.timestamp())
+
+
+class HydrologyDatabase:
+    def __init__(self, db_path: str, database_url: Optional[str] = None):
+        self.db_path = db_path
+        self.database_url = (database_url or os.environ.get("DATABASE_URL") or "").strip()
+        self._lock = threading.Lock()
+        self._pg_driver = None
+        self._backend = "sqlite"
+
+        if self.database_url.startswith(("postgres://", "postgresql://")):
+            self._pg_driver = self._try_import_pg()
+            if self._pg_driver is not None:
+                self._backend = "postgres"
+
+        if self._backend == "sqlite":
+            os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
+
+        self._init_schema()
+
+    @staticmethod
+    def _try_import_pg():
+        try:
+            import psycopg  # type: ignore
+            return ("psycopg3", psycopg)
+        except Exception:
+            pass
+        try:
+            import psycopg2  # type: ignore
+            return ("psycopg2", psycopg2)
+        except Exception:
+            return None
+
+    def _connect_sqlite(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path, timeout=15.0)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        return conn
+
+    def _connect_pg(self):
+        assert self._pg_driver is not None
+        kind, mod = self._pg_driver
+        url = self.database_url
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://"):]
+        if kind == "psycopg3":
+            return mod.connect(url)
+        return mod.connect(url)
+
+    def _init_schema(self) -> None:
+        with self._lock:
+            if self._backend == "postgres":
+                try:
+                    conn = self._connect_pg()
+                    try:
+                        with conn.cursor() as cur:
+                            cur.execute(
+                                """
+                                CREATE TABLE IF NOT EXISTS hydrology_observations (
+                                    station_key TEXT NOT NULL,
+                                    observed_epoch BIGINT NOT NULL,
+                                    observed_at TEXT NOT NULL,
+                                    water_level_m DOUBLE PRECISION NOT NULL,
+                                    source TEXT NOT NULL DEFAULT 'unknown',
+                                    raw_json TEXT,
+                                    PRIMARY KEY (station_key, observed_epoch)
+                                );
+                                """
+                            )
+                            cur.execute(
+                                """
+                                CREATE INDEX IF NOT EXISTS idx_hydro_obs_key_epoch
+                                ON hydrology_observations (station_key, observed_epoch DESC);
+                                """
+                            )
+                        conn.commit()
+                    finally:
+                        conn.close()
+                    return
+                except Exception as exc:
+                    print(f"[HydrologyDB] PostgreSQL init failed ({exc}), falling back to SQLite")
+                    self._backend = "sqlite"
+                    os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
+
+            conn = self._connect_sqlite()
+            try:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS hydrology_observations (
+                        station_key TEXT NOT NULL,
+                        observed_epoch INTEGER NOT NULL,
+                        observed_at TEXT NOT NULL,
+                        water_level_m REAL NOT NULL,
+                        source TEXT NOT NULL DEFAULT 'unknown',
+                        raw_json TEXT,
+                        PRIMARY KEY (station_key, observed_epoch)
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_hydro_obs_key_epoch
+                    ON hydrology_observations (station_key, observed_epoch DESC);
+                    """
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+    @property
+    def backend_name(self) -> str:
+        return self._backend
+
+    def upsert_observations(self, items: Iterable[Dict[str, Any]]) -> int:
+        """Lưu hàng loạt bản ghi mực nước (tự chống trùng lặp theo station_key + observed_epoch)."""
+        rows: List[Tuple[str, int, str, float, str, Optional[str]]] = []
+        for item in items:
+            key = str(item.get("station_key") or "").strip()
+            lvl_raw = item.get("water_level_m")
+            if not key or lvl_raw is None:
+                continue
+            try:
+                lvl = float(lvl_raw)
+            except Exception:
+                continue
+            iso_str, epoch = _normalize_iso_utc(item.get("observed_at"))
+            source = str(item.get("source") or "unknown").strip()[:64]
+            raw_data = item.get("raw_data")
+            raw_json = None
+            if raw_data:
+                try:
+                    raw_json = json.dumps(raw_data, ensure_ascii=False)
+                except Exception:
+                    raw_json = None
+            rows.append((key, epoch, iso_str, round(lvl, 3), source, raw_json))
+
+        if not rows:
+            return 0
+
+        with self._lock:
+            if self._backend == "postgres":
+                conn = self._connect_pg()
+                try:
+                    with conn.cursor() as cur:
+                        cur.executemany(
+                            """
+                            INSERT INTO hydrology_observations
+                                (station_key, observed_epoch, observed_at, water_level_m, source, raw_json)
+                            VALUES (%s, %s, %s, %s, %s, %s)
+                            ON CONFLICT (station_key, observed_epoch)
+                            DO UPDATE SET
+                                observed_at = EXCLUDED.observed_at,
+                                water_level_m = EXCLUDED.water_level_m,
+                                source = CASE
+                                    WHEN hydrology_observations.source = 'vndms' AND EXCLUDED.source = 'vndms_correlated'
+                                    THEN hydrology_observations.source
+                                    ELSE EXCLUDED.source
+                                END,
+                                raw_json = COALESCE(EXCLUDED.raw_json, hydrology_observations.raw_json)
+                            """,
+                            rows,
+                        )
+                    conn.commit()
+                    return len(rows)
+                finally:
+                    conn.close()
+
+            conn = self._connect_sqlite()
+            try:
+                conn.executemany(
+                    """
+                    INSERT INTO hydrology_observations
+                        (station_key, observed_epoch, observed_at, water_level_m, source, raw_json)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(station_key, observed_epoch)
+                    DO UPDATE SET
+                        observed_at = excluded.observed_at,
+                        water_level_m = excluded.water_level_m,
+                        source = CASE
+                            WHEN hydrology_observations.source = 'vndms' AND excluded.source = 'vndms_correlated'
+                            THEN hydrology_observations.source
+                            ELSE excluded.source
+                        END,
+                        raw_json = COALESCE(excluded.raw_json, hydrology_observations.raw_json)
+                    """,
+                    rows,
+                )
+                conn.commit()
+                return len(rows)
+            finally:
+                conn.close()
+
+    def query_history(
+        self,
+        keys: List[str],
+        hours: int = 24,
+        max_points_per_key: int = 400,
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        """Truy vấn lịch sử mực nước theo khoảng giờ (24h, 72h, 168h, 720h...) từ database."""
+        hours = max(1, min(8760, int(hours)))
+        cutoff_epoch = int((datetime.now(VN_TZ) - timedelta(hours=hours)).timestamp())
+        out: Dict[str, List[Dict[str, Any]]] = {k: [] for k in keys}
+        if not keys:
+            return out
+
+        with self._lock:
+            if self._backend == "postgres":
+                conn = self._connect_pg()
+                try:
+                    with conn.cursor() as cur:
+                        for k in keys:
+                            cur.execute(
+                                """
+                                SELECT observed_at, water_level_m, source
+                                FROM hydrology_observations
+                                WHERE station_key = %s AND observed_epoch >= %s
+                                ORDER BY observed_epoch ASC
+                                """,
+                                (k, cutoff_epoch),
+                            )
+                            fetched = cur.fetchall()
+                            out[k] = self._downsample_rows(k, fetched, max_points_per_key)
+                    return out
+                finally:
+                    conn.close()
+
+            conn = self._connect_sqlite()
+            try:
+                cur = conn.cursor()
+                for k in keys:
+                    cur.execute(
+                        """
+                        SELECT observed_at, water_level_m, source
+                        FROM hydrology_observations
+                        WHERE station_key = ? AND observed_epoch >= ?
+                        ORDER BY observed_epoch ASC
+                        """,
+                        (k, cutoff_epoch),
+                    )
+                    fetched = cur.fetchall()
+                    out[k] = self._downsample_rows(k, fetched, max_points_per_key)
+                return out
+            finally:
+                conn.close()
+
+    @staticmethod
+    def _downsample_rows(
+        station_key: str,
+        rows: List[Tuple[Any, Any, Any]],
+        max_points: int,
+    ) -> List[Dict[str, Any]]:
+        if not rows:
+            return []
+        if len(rows) > max_points > 2:
+            step = (len(rows) - 1) / float(max_points - 1)
+            picked = [rows[int(round(i * step))] for i in range(max_points)]
+        else:
+            picked = rows
+        return [
+            {
+                "station_key": station_key,
+                "observed_at": str(r[0]),
+                "water_level_m": round(float(r[1]), 2),
+                "source": str(r[2] or "db"),
+            }
+            for r in picked
+        ]
+
+    def get_stats(self) -> Dict[str, Any]:
+        """Thống kê số bản ghi & khoảng thời gian đang lưu trong database."""
+        with self._lock:
+            if self._backend == "postgres":
+                conn = self._connect_pg()
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT COUNT(*), MIN(observed_at), MAX(observed_at) FROM hydrology_observations"
+                        )
+                        cnt, min_ts, max_ts = cur.fetchone()
+                    return {
+                        "backend": "postgres",
+                        "total_rows": int(cnt or 0),
+                        "oldest_observed_at": min_ts,
+                        "newest_observed_at": max_ts,
+                    }
+                finally:
+                    conn.close()
+
+            conn = self._connect_sqlite()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    "SELECT COUNT(*), MIN(observed_at), MAX(observed_at) FROM hydrology_observations"
+                )
+                cnt, min_ts, max_ts = cur.fetchone()
+                return {
+                    "backend": "sqlite",
+                    "db_path": self.db_path,
+                    "total_rows": int(cnt or 0),
+                    "oldest_observed_at": min_ts,
+                    "newest_observed_at": max_ts,
+                }
+            finally:
+                conn.close()
+
+    def prune_older_than_days(self, keep_days: int = 90) -> int:
+        """Giữ dữ liệu tối đa 90 ngày để database luôn gọn nhẹ."""
+        cutoff_epoch = int((datetime.now(VN_TZ) - timedelta(days=max(7, keep_days))).timestamp())
+        with self._lock:
+            if self._backend == "postgres":
+                conn = self._connect_pg()
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "DELETE FROM hydrology_observations WHERE observed_epoch < %s",
+                            (cutoff_epoch,),
+                        )
+                        deleted = cur.rowcount or 0
+                    conn.commit()
+                    return int(deleted)
+                finally:
+                    conn.close()
+
+            conn = self._connect_sqlite()
+            try:
+                cur = conn.execute(
+                    "DELETE FROM hydrology_observations WHERE observed_epoch < ?",
+                    (cutoff_epoch,),
+                )
+                conn.commit()
+                return int(cur.rowcount or 0)
+            finally:
+                conn.close()

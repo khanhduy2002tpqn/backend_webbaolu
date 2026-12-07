@@ -8,6 +8,10 @@ env/
 .env
 cloud_state.json
 community_reports.json
+*.db
+*.db-wal
+*.db-shm
+backend/data/
 
 # Snapshots & Video Recordings
 snapshots/

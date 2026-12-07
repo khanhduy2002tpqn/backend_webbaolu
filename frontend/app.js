@@ -42,8 +42,8 @@
       river: 'Sông Vu Gia',
       normal: 380,
       color: '#0EA5E9',
-      lat: 15.8333,
-      lng: 107.6167,
+      lat: 15.799783,
+      lng: 107.617172,
     },
     {
       name: 'Đăk Mi 4',
@@ -51,8 +51,8 @@
       river: 'Sông Vu Gia',
       normal: 258,
       color: '#06B6D4',
-      lat: 15.4611,
-      lng: 107.8222,
+      lat: 15.453478,
+      lng: 107.831967,
     },
     {
       name: 'Sông Bung 4',
@@ -60,8 +60,8 @@
       river: 'Sông Vu Gia',
       normal: 222.5,
       color: '#3B82F6',
-      lat: 15.6889,
-      lng: 107.6028,
+      lat: 15.697766,
+      lng: 107.639348,
     },
     {
       name: 'Sông Tranh 2',
@@ -69,21 +69,21 @@
       river: 'Sông Thu Bồn',
       normal: 175,
       color: '#6366F1',
-      lat: 15.3319,
-      lng: 108.1464,
+      lat: 15.364630,
+      lng: 108.160476,
     },
   ];
 
   const RIVER_STATIONS = [
-    { name: 'Hội An', key: stationKey('Hội An'), river: 'Thu Bồn', color: '#F43F5E', lat: 15.8765, lng: 108.3280 },
-    { name: 'Thành Mỹ', key: stationKey('Thành Mỹ'), river: 'Vu Gia', color: '#F59E0B', lat: 15.7647, lng: 107.8358 },
-    { name: 'Ái Nghĩa', key: stationKey('Ái Nghĩa'), river: 'Vu Gia', color: '#10B981', lat: 15.8781, lng: 108.1189 },
-    { name: 'Nông Sơn', key: stationKey('Nông Sơn'), river: 'Thu Bồn', color: '#8B5CF6', lat: 15.6983, lng: 108.0372 },
-    { name: 'Câu Lâu', key: stationKey('Câu Lâu'), river: 'Thu Bồn', color: '#EC4899', lat: 15.8569, lng: 108.2736 },
-    { name: 'Giao Thủy', key: stationKey('Giao Thủy'), river: 'Thu Bồn', color: '#14B8A6', lat: 15.8264, lng: 108.1389 },
-    { name: 'Hội Khách', key: stationKey('Hội Khách'), river: 'Vu Gia', color: '#FB923C', lat: 15.8189, lng: 107.9686 },
-    { name: 'Hiệp Đức', key: stationKey('Hiệp Đức'), river: 'Thu Bồn', color: '#A3E635', lat: 15.5681, lng: 108.0819 },
-    { name: 'Cẩm Lệ', key: stationKey('Cẩm Lệ'), river: 'Cẩm Lệ', color: '#38BDF8', lat: 16.0119, lng: 108.2064 },
+    { name: 'Hội An', key: stationKey('Hội An'), river: 'Thu Bồn', color: '#F43F5E', lat: 15.876416, lng: 108.334570 },
+    { name: 'Thành Mỹ', key: stationKey('Thành Mỹ'), river: 'Vu Gia', color: '#F59E0B', lat: 15.766514, lng: 107.830457 },
+    { name: 'Ái Nghĩa', key: stationKey('Ái Nghĩa'), river: 'Vu Gia', color: '#10B981', lat: 15.880731, lng: 108.110525 },
+    { name: 'Nông Sơn', key: stationKey('Nông Sơn'), river: 'Thu Bồn', color: '#8B5CF6', lat: 15.702710, lng: 108.034212 },
+    { name: 'Câu Lâu', key: stationKey('Câu Lâu'), river: 'Thu Bồn', color: '#EC4899', lat: 15.857843, lng: 108.273625 },
+    { name: 'Giao Thủy', key: stationKey('Giao Thủy'), river: 'Thu Bồn', color: '#14B8A6', lat: 15.841350, lng: 108.134473 },
+    { name: 'Hội Khách', key: stationKey('Hội Khách'), river: 'Vu Gia', color: '#FB923C', lat: 15.821073, lng: 107.910391 },
+    { name: 'Hiệp Đức', key: stationKey('Hiệp Đức'), river: 'Thu Bồn', color: '#A3E635', lat: 15.579511, lng: 108.104633 },
+    { name: 'Cẩm Lệ', key: stationKey('Cẩm Lệ'), river: 'Cẩm Lệ', color: '#38BDF8', lat: 16.008923, lng: 108.206820 },
   ];
 
   const FORECAST_META = [
@@ -112,12 +112,12 @@
     },
     {
       id: 'cam-dbt-primary',
-      name: 'Điểm khảo sát 1 (Nghĩa trang liệt sĩ xã Điện Thọ)',
-      shortLabel: 'Điểm 1 • Nghĩa trang liệt sĩ xã Điện Thọ',
+      name: 'Điểm khảo sát 1 (Tuyến liên xã vùng trũng, xã Điện Bàn Tây)',
+      shortLabel: 'Điểm 1 • Điện Bàn Tây',
       lat: 15.895233,
       lng: 108.182299,
-      area: 'Nghĩa trang liệt sĩ xã Điện Thọ • Điện Bàn Tây',
-      desc: 'Điểm khảo sát vùng ngập Nghĩa trang liệt sĩ xã Điện Thọ (không kết nối Camera AI)',
+      area: 'Tuyến liên xã vùng trũng • Xã Điện Bàn Tây',
+      desc: 'Điểm khảo sát vùng ngập tuyến liên xã xã Điện Bàn Tây (Mô hình dự báo M1)',
       primary: false,
       hasLiveCam: false,
     },
@@ -134,7 +134,7 @@
     },
     analytics: {
       heading: 'Biểu đồ & Dự báo',
-      sub: 'Lịch sử mực nước và xu thế 2–3 giờ tới',
+      sub: 'Lịch sử mực nước và dự báo ngắn hạn 1–3 giờ tới',
     },
     community: {
       heading: 'Tin cộng đồng',
@@ -467,11 +467,11 @@
       });
     });
 
-    // Fly to primary CamIP Nghĩa trang liệt sĩ xã Điện Thọ station
+    // Fly to primary CamIP station
     $('btnFlyToCamIp')?.addEventListener('click', () => {
       const primaryCam = CAMIP_CAMERAS[0];
       state.map.flyTo([primaryCam.lat, primaryCam.lng], 14, { duration: 1.1 });
-      showToast('Đã định vị Trạm CamIP AI Nghĩa trang liệt sĩ xã Điện Thọ — nhấn vào Marker để mở Camera AI!', 'info');
+      showToast(`Đã định vị ${primaryCam.shortLabel} — nhấn vào Marker để mở Camera AI!`, 'info');
     });
   }
 
@@ -1002,7 +1002,15 @@
     const values = sampled.map((r) => Number(Number(r.water_level_m).toFixed(2)));
     const minVal = Math.min(...values);
     const maxVal = Math.max(...values);
-    const pad = Math.max(0.15, (maxVal - minVal) * 0.35);
+    const rawRange = maxVal - minVal;
+    const step = rawRange <= 0.3 ? 0.05 : rawRange <= 0.8 ? 0.1 : rawRange <= 2.0 ? 0.2 : rawRange <= 5.0 ? 0.5 : 1.0;
+    const pad = Math.max(step * 2, rawRange * 0.25);
+    const negPad = Math.max(step, rawRange * 0.15);
+    const yMin = minVal < 0
+      ? Math.floor((minVal - negPad) / step) * step
+      : Math.max(0, Math.floor((minVal - pad) / step) * step);
+    let yMax = Math.ceil((maxVal + pad) / step) * step;
+    if (yMax <= yMin) yMax = yMin + step * 4;
 
     return new Chart(canvas.getContext('2d'), {
       type: 'bar',
@@ -1032,7 +1040,11 @@
             titleColor: '#F8FAFC',
             bodyColor: '#E2E8F0',
             callbacks: {
-              label: (ctx) => ` Mực nước: ${Number(ctx.parsed.y).toFixed(2)} m`,
+              label: (ctx) => {
+                const v = Number(ctx.parsed.y);
+                const tidalNote = v < 0 ? ' (dưới mốc 0m – triều kiệt)' : '';
+                return ` Mực nước: ${v.toFixed(2)} m${tidalNote}`;
+              },
             },
           },
         },
@@ -1042,10 +1054,16 @@
             grid: { display: false },
           },
           y: {
-            min: Number((minVal - pad).toFixed(2)),
-            max: Number((maxVal + pad).toFixed(2)),
-            ticks: { color: '#475569', callback: (v) => `${Number(v).toFixed(2)}m` },
-            grid: { color: '#E2E8F0' },
+            min: Number(yMin.toFixed(2)),
+            max: Number(yMax.toFixed(2)),
+            ticks: {
+              stepSize: step,
+              color: '#475569',
+              callback: (v) => `${Number(v).toFixed(2)}m`,
+            },
+            grid: {
+              color: (ctx) => (minVal < 0 && ctx.tick && Math.abs(ctx.tick.value) < 1e-6 ? '#94A3B8' : '#E2E8F0'),
+            },
           },
         },
       },
@@ -1054,14 +1072,47 @@
 
   async function fetchStationSeries(key, hours) {
     const sinceIso = new Date(Date.now() - hours * 3600 * 1000).toISOString();
-    let rows = await supaFetchJson(
-      `/rest/v1/water_observations?select=water_level_m,observed_at&station_key=eq.${key}&observed_at=gte.${encodeURIComponent(sinceIso)}&order=observed_at.asc&limit=500`
-    ).catch(() => []);
-    if (!Array.isArray(rows) || !rows.length) {
-      const histResp = await camFetchJson(`/api/hydrology/history?keys=${encodeURIComponent(key)}&hours=${hours}`);
-      rows = histResp?.series?.[key] || [];
-    }
-    if ((!Array.isArray(rows) || !rows.length) && state.readingsByKey.has(key)) {
+
+    // 1. Lấy song song lịch sử đã lưu bền vững trong Backend Database và dữ liệu mới nhất từ Supabase
+    //    (Dùng order=observed_at.desc&limit=1000 để không bị cắt mất những ngày mới nhất khi dữ liệu dày 5 phút/điểm)
+    const [dbResp, supaRaw] = await Promise.all([
+      camFetchJson(`/api/hydrology/history?keys=${encodeURIComponent(key)}&hours=${hours}`).catch(() => null),
+      supaFetchJson(
+        `/rest/v1/water_observations?select=water_level_m,observed_at&station_key=eq.${key}&observed_at=gte.${encodeURIComponent(sinceIso)}&order=observed_at.desc&limit=1000`
+      ).catch(() => []),
+    ]);
+
+    const dbRows = (dbResp?.series?.[key] || []).filter(
+      (r) => r.observed_at && r.water_level_m != null && Number.isFinite(Number(r.water_level_m))
+    );
+    const validSupa = Array.isArray(supaRaw)
+      ? supaRaw
+          .filter((r) => r.observed_at && r.water_level_m != null && Number.isFinite(Number(r.water_level_m)))
+          .reverse()
+      : [];
+
+    // 2. Hợp nhất dữ liệu DB + Supabase theo mốc phút (ưu tiên số liệu thực tế từ Supabase/VNDMS nếu trùng phút)
+    const mergedByMinute = new Map();
+    const putRow = (r, overwrite) => {
+      const ts = Date.parse(r.observed_at);
+      if (!Number.isFinite(ts)) return;
+      const bucket = Math.floor(ts / 60000);
+      if (overwrite || !mergedByMinute.has(bucket)) {
+        mergedByMinute.set(bucket, {
+          observed_at: r.observed_at,
+          water_level_m: Number(r.water_level_m),
+          _ts: ts,
+        });
+      }
+    };
+    dbRows.forEach((r) => putRow(r, false));
+    validSupa.forEach((r) => putRow(r, true));
+
+    let rows = Array.from(mergedByMinute.values())
+      .sort((a, b) => a._ts - b._ts)
+      .map(({ observed_at, water_level_m }) => ({ observed_at, water_level_m }));
+
+    if ((!Array.isArray(rows) || rows.length < 4) && state.readingsByKey.has(key)) {
       const cur = Number(state.readingsByKey.get(key)?.water_level_m);
       if (Number.isFinite(cur)) {
         const now = Date.now();
@@ -1102,7 +1153,9 @@
     }
   }
 
-  // Calibrated M1 early-warning parameters (synced with BAO_CAO_V4.docx & khkt-project-truth.json)
+  // Calibrated M1 early-warning parameters (synced with BAO_CAO_V11.docx)
+  // H_pred(t + tau) = alpha * [H_source(t) + (tau - t_lag) * v_source(t)] + beta
+  // H* = 2.80 m at Point 1 corresponds to ~3.53 m at Ai Nghia ((2.80 + 0.45) / 0.92)
   const M1_CONFIG = {
     sourceKey: 'ai-nghia',
     alpha: 0.92,
@@ -1110,8 +1163,7 @@
     tLagHours: 0.75, // 45 minutes
     hStar: 2.80,     // Danger threshold H* at Point 1 (m)
     horizonHours: 3.0,
-    focusHorizonHours: 2.5,
-    datumOffsetM: 6.50 - (2.80 - (-0.45)) / 0.92, // Aligns Ai Nghia BD1 (6.50m) -> H* (2.80m)
+    focusHorizonHours: 2.0,
   };
 
   function computePointForecast(key) {
@@ -1161,13 +1213,13 @@
 
     let note = isRes
       ? `MNDBT: ${item?.normal ?? '--'}m • Theo dõi điều tiết thượng nguồn`
-      : 'Chưa dự báo đạt ngưỡng báo động trong 2–3 giờ';
+      : 'Chưa dự báo đạt ngưỡng báo động trong 1–3 giờ';
     const th = state.thresholdsByKey.get(key);
     if (!isRes && th) {
       if (th.warning_level_3 != null && predicted >= Number(th.warning_level_3)) {
-        note = `Cảnh báo sớm: Nguy cơ vượt BĐ3 (${th.warning_level_3}m) trong 2–3 giờ`;
+        note = `Cảnh báo sớm: Nguy cơ vượt BĐ3 (${th.warning_level_3}m) trong 1–3 giờ`;
       } else if (th.warning_level_2 != null && predicted >= Number(th.warning_level_2)) {
-        note = `Cảnh báo sớm: Khả năng chạm BĐ2 (${th.warning_level_2}m) trong 2–3 giờ`;
+        note = `Cảnh báo sớm: Khả năng chạm BĐ2 (${th.warning_level_2}m) trong 1–3 giờ`;
       } else if (th.warning_level_1 != null && predicted >= Number(th.warning_level_1)) {
         note = `Cảnh báo sớm: Tiệm cận hoặc vượt BĐ1 (${th.warning_level_1}m)`;
       }
@@ -1205,41 +1257,41 @@
       }
     }
 
-    const hLocalSrc = hSourceNow - M1_CONFIG.datumOffsetM;
-    const hNow = Math.max(0, M1_CONFIG.alpha * hLocalSrc + M1_CONFIG.beta);
-    const hPred = Math.max(
-      0,
-      M1_CONFIG.alpha * (hLocalSrc + (M1_CONFIG.focusHorizonHours - M1_CONFIG.tLagHours) * vPerHour) + M1_CONFIG.beta
-    );
+    const hNow = Math.max(0, M1_CONFIG.alpha * hSourceNow + M1_CONFIG.beta);
+    const predAt = (tauH) =>
+      Math.max(0, M1_CONFIG.alpha * (hSourceNow + (tauH - M1_CONFIG.tLagHours) * vPerHour) + M1_CONFIG.beta);
+    const hPred1h = predAt(1.0);
+    const hPred2h = predAt(2.0);
+    const hPred3h = predAt(3.0);
 
     if (hNow >= M1_CONFIG.hStar) {
       return {
         status: 'Đã đạt ngưỡng H* (2,80 m)',
         color: '#DC2626',
         valHtml: `${hNow.toFixed(2)} m <small style="font-size:12px;color:#DC2626">(vượt H* = 2,80 m)</small>`,
-        advice: `Mực nước quy đổi tại Điểm khảo sát 1 đã đạt ngưỡng nguy hiểm H* = 2,80 m (Ái Nghĩa: ${hSourceNow.toFixed(2)} m). Kích hoạt cảnh báo và giám sát Camera AI.`,
+        advice: `Mực nước quy đổi tại Điểm khảo sát 1 đã đạt ngưỡng nguy hiểm H* = 2,80 m (Ái Nghĩa: ${hSourceNow.toFixed(2)} m, mốc tương ứng 3,53 m). Kích hoạt cảnh báo và giám sát Camera AI.`,
       };
     }
 
     if (vPerHour > 0.02) {
-      const reqLocalSrc = (M1_CONFIG.hStar - M1_CONFIG.beta) / M1_CONFIG.alpha;
-      const tHitHours = M1_CONFIG.tLagHours + (reqLocalSrc - hLocalSrc) / vPerHour;
+      const reqSrc = (M1_CONFIG.hStar - M1_CONFIG.beta) / M1_CONFIG.alpha;
+      const tHitHours = M1_CONFIG.tLagHours + (reqSrc - hSourceNow) / vPerHour;
       const tHitMin = Math.round(tHitHours * 60);
       if (tHitMin > 0 && tHitMin <= M1_CONFIG.horizonHours * 60) {
         return {
           status: `Cảnh báo sớm • Chạm H* sau ~${tHitMin} phút`,
           color: tHitMin <= 75 ? '#DC2626' : '#D97706',
-          valHtml: `${hNow.toFixed(2)} m → ${hPred.toFixed(2)} m <small style="font-size:12px;color:#64748B">(H* = 2,80 m)</small>`,
+          valHtml: `${hNow.toFixed(2)} m → ${hPred3h.toFixed(2)} m <small style="font-size:12px;color:#64748B">(1h: ${hPred1h.toFixed(2)}m • 2h: ${hPred2h.toFixed(2)}m • 3h: ${hPred3h.toFixed(2)}m)</small>`,
           advice: `Mô hình M1 (Ái Nghĩa ${hSourceNow.toFixed(2)} m, v = +${vPerHour.toFixed(2)} m/h, t_lag = 45 phút) dự báo vượt ngưỡng H* = 2,80 m trong 1–3 giờ tới.`,
         };
       }
     }
 
     return {
-      status: 'Chưa dự báo đạt ngưỡng trong 2–3 giờ',
+      status: 'Chưa dự báo đạt ngưỡng trong 1–3 giờ',
       color: '#059669',
-      valHtml: `${hNow.toFixed(2)} m → ${hPred.toFixed(2)} m <small style="font-size:12px;color:#64748B">(H* = 2,80 m)</small>`,
-      advice: `Mô hình M1 (Ái Nghĩa: ${hSourceNow.toFixed(2)} m, t_lag = 45 phút) chưa ghi nhận vượt H* = 2,80 m trong 2–3 giờ tới; tiếp tục theo dõi liên tục.`,
+      valHtml: `${hNow.toFixed(2)} m → ${hPred3h.toFixed(2)} m <small style="font-size:12px;color:#64748B">(1h: ${hPred1h.toFixed(2)}m • 2h: ${hPred2h.toFixed(2)}m • 3h: ${hPred3h.toFixed(2)}m)</small>`,
+      advice: `Mô hình M1 (Ái Nghĩa: ${hSourceNow.toFixed(2)} m, t_lag = 45 phút) chưa ghi nhận vượt H* = 2,80 m trong 1–3 giờ tới; tiếp tục theo dõi liên tục.`,
     };
   }
 
@@ -1275,17 +1327,17 @@
     }
     if (maxPred >= 1) {
       return {
-        status: `Cảnh báo sớm • Tiệm cận BĐ${maxPred} trong 2–3 giờ`,
+        status: `Cảnh báo sớm • Tiệm cận BĐ${maxPred} trong 1–3 giờ`,
         color: '#D97706',
         valHtml: `${summaryVal} <small style="font-size:12px;color:#D97706">(xu thế tăng)</small>`,
-        advice: `Dự báo 2–3 giờ tới mực nước Ái Nghĩa (${fcAn.predicted.toFixed(2)} m) / Giao Thủy (${fcGt.predicted.toFixed(2)} m) tiệm cận BĐ${maxPred}; theo dõi tuyến ĐT609 Phong Thử.`,
+        advice: `Dự báo 1–3 giờ tới mực nước Ái Nghĩa (${fcAn.predicted.toFixed(2)} m) / Giao Thủy (${fcGt.predicted.toFixed(2)} m) tiệm cận BĐ${maxPred}; theo dõi tuyến ĐT609 Phong Thử.`,
       };
     }
     return {
-      status: 'Chưa dự báo đạt ngưỡng trong 2–3 giờ',
+      status: 'Chưa dự báo đạt ngưỡng trong 1–3 giờ',
       color: '#059669',
       valHtml: `${summaryVal} <small style="font-size:12px;color:#64748B">(dưới BĐ1: 6,5 m)</small>`,
-      advice: 'Theo dõi theo mốc BĐ1–BĐ3 chính thức của trạm Ái Nghĩa và Giao Thủy trên bản đồ GIS; chưa ghi nhận vượt ngưỡng trong 2–3 giờ tới.',
+      advice: 'Theo dõi theo mốc BĐ1–BĐ3 chính thức của trạm Ái Nghĩa và Giao Thủy trên bản đồ GIS; chưa ghi nhận vượt ngưỡng trong 1–3 giờ tới.',
     };
   }
 
@@ -1331,7 +1383,7 @@
             <small>MNDBT: ${item.normal} m</small>
           </div>
           <div class="detail-metric-box">
-            <span>Dự báo 2–3 giờ tới</span>
+            <span>Dự báo 1–3 giờ tới</span>
             <strong class="mono" style="color:${fc.trendColor}">${fc.predicted.toFixed(2)} m</strong>
             <small>${escapeHtml(fc.trendLabel)}</small>
           </div>
@@ -1350,7 +1402,7 @@
             <small>Sông ${escapeHtml(item.river)}</small>
           </div>
           <div class="detail-metric-box">
-            <span>Dự báo 2–3 giờ tới</span>
+            <span>Dự báo 1–3 giờ tới</span>
             <strong class="mono" style="color:${fc.trendColor}">${fc.predicted.toFixed(2)} m</strong>
             <small>${escapeHtml(fc.trendLabel)}</small>
           </div>
@@ -1438,7 +1490,7 @@
       const p2 = evaluateSurveyPoint2Dt609();
 
       const dbtCard1Html = `<div class="fc-card special-dbt" data-open-detail="ai-nghia">
-        <div class="fc-name">Điểm khảo sát 1 • Nghĩa trang liệt sĩ xã Điện Thọ (Mô hình M1)</div>
+        <div class="fc-name">Điểm khảo sát 1 • Xã Điện Bàn Tây (Mô hình M1)</div>
         <div class="fc-trend" style="color:${p1.color}">${escapeHtml(p1.status)}</div>
         <div class="fc-val mono">${p1.valHtml}</div>
         <div class="fc-note">${escapeHtml(p1.advice)}</div>

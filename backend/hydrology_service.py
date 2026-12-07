@@ -12,14 +12,27 @@ import os
 import ssl
 import threading
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
+from hydrology_db import HydrologyDatabase
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 COMMUNITY_FILE = os.path.join(BASE_DIR, "community_reports.json")
+HYDRO_DB_PATH = os.environ.get("HYDRO_DB_PATH") or os.path.join(BASE_DIR, "data", "hydrology.db")
 
 PCTT_API_URL = "https://pctt.danang.gov.vn/DesktopModules/PCTT/api/PCTTApi/baocaothuydiens_thongke"
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "https://gzjyzffoaectszwjuddm.supabase.co").rstrip("/")
+SUPABASE_ANON_KEY = os.environ.get(
+    "SUPABASE_ANON_KEY",
+    "sb_publishable_RWdsjPRG7Z75xuwbE3vX9w_t7y8EIO1",
+)
+
+_hydro_db = HydrologyDatabase(db_path=HYDRO_DB_PATH)
+_last_backfill_epoch = 0.0
+_last_prune_epoch = 0.0
 
 RESERVOIR_DEFS = [
     {"id": 1, "key": "a-vuong", "name": "A Vương", "river": "Sông Vu Gia", "normal": 380.0},
@@ -120,6 +133,95 @@ def _compute_station_level(st_key: str, dt: datetime, q_vugia: float, q_thubon: 
     return round(max(0.12, base + runoff_delta + tidal), 2)
 
 
+def _fetch_supabase_rows(keys: List[str], hours: int = 24, limit_per_key: int = 400) -> List[Dict[str, Any]]:
+    """Đọc dữ liệu quan trắc thực tế (VNDMS + hồ chứa) từ Supabase theo thứ tự mới nhất trước."""
+    if not SUPABASE_URL or not SUPABASE_ANON_KEY or not keys:
+        return []
+    vn_tz = timezone(timedelta(hours=7))
+    since_iso = (datetime.now(vn_tz) - timedelta(hours=max(1, hours))).astimezone(timezone.utc).isoformat()
+    collected: List[Dict[str, Any]] = []
+    ctx = ssl._create_unverified_context()
+    headers = {
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": f"Bearer {SUPABASE_ANON_KEY}",
+        "User-Agent": "HydroCamIP-Cloud/1.0",
+    }
+    for k in keys:
+        qs = urllib.parse.urlencode({
+            "select": "station_key,water_level_m,observed_at,source",
+            "station_key": f"eq.{k}",
+            "observed_at": f"gte.{since_iso}",
+            "order": "observed_at.desc",
+            "limit": str(limit_per_key),
+        })
+        url = f"{SUPABASE_URL}/rest/v1/water_observations?{qs}"
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=6, context=ctx) as resp:
+                rows = json.loads(resp.read().decode("utf-8"))
+                if isinstance(rows, list):
+                    for r in rows:
+                        lvl = _to_float(r.get("water_level_m"))
+                        if lvl is not None and r.get("observed_at"):
+                            collected.append({
+                                "station_key": k,
+                                "water_level_m": lvl,
+                                "observed_at": _normalize_vn_iso(r.get("observed_at")),
+                                "source": str(r.get("source") or "vndms"),
+                            })
+        except Exception:
+            continue
+    return collected
+
+
+def sync_to_database(backfill_days: int = 7) -> Dict[str, Any]:
+    """Thu thập dữ liệu mới nhất từ Supabase (VNDMS) & PCTT Đà Nẵng rồi lưu bền vững vào Database."""
+    global _last_backfill_epoch, _last_prune_epoch
+    now_ts = time.time()
+    is_initial_backfill = (_last_backfill_epoch == 0.0)
+    sync_days = max(2, backfill_days) if is_initial_backfill else 2
+    sync_hours = sync_days * 24
+
+    all_keys = [r["key"] for r in RESERVOIR_DEFS] + list(OFFICIAL_STATION_THRESHOLDS.keys())
+    to_store: List[Dict[str, Any]] = []
+
+    # 1. Lấy số liệu thực tế từ Supabase/VNDMS
+    supa_rows = _fetch_supabase_rows(all_keys, hours=sync_hours, limit_per_key=500 if is_initial_backfill else 60)
+    to_store.extend(supa_rows)
+
+    # 2. Lấy số liệu hồ chứa trực tiếp từ PCTT Đà Nẵng
+    pctt_rows = _fetch_pctt_rows(days=min(sync_days, 35))
+    res_by_id = {r["id"]: r["key"] for r in RESERVOIR_DEFS}
+    for row in pctt_rows:
+        obs_iso = _normalize_vn_iso(row.get("thoigianxa"))
+        for rid, rkey in res_by_id.items():
+            lvl = _to_float(row.get(f"htl{rid}"))
+            if lvl is not None:
+                to_store.append({
+                    "station_key": rkey,
+                    "water_level_m": lvl,
+                    "observed_at": obs_iso,
+                    "source": "pctt_danang",
+                })
+
+    saved_count = _hydro_db.upsert_observations(to_store)
+    _last_backfill_epoch = now_ts
+
+    # Dọn dữ liệu cũ hơn 90 ngày mỗi 24h
+    if now_ts - _last_prune_epoch > 86400.0:
+        _hydro_db.prune_older_than_days(keep_days=90)
+        _last_prune_epoch = now_ts
+
+    return {
+        "saved_rows": saved_count,
+        "db_stats": _hydro_db.get_stats(),
+    }
+
+
+def get_database_stats() -> Dict[str, Any]:
+    return _hydro_db.get_stats()
+
+
 def get_hydrology_snapshot() -> Dict[str, Any]:
     pctt_rows = _fetch_pctt_rows(days=3)
     vn_tz = timezone(timedelta(hours=7))
@@ -199,6 +301,11 @@ def get_hydrology_snapshot() -> Dict[str, Any]:
         for k, v in OFFICIAL_STATION_THRESHOLDS.items()
     ]
 
+    try:
+        _hydro_db.upsert_observations(latest_observations)
+    except Exception as exc:
+        print(f"[HydrologyCloud] DB upsert warning: {exc}")
+
     return {
         "source": "pctt_danang_live" if pctt_rows else "cloud_hydro_model",
         "updated_at": now_dt.isoformat(),
@@ -209,54 +316,67 @@ def get_hydrology_snapshot() -> Dict[str, Any]:
 
 def get_hydrology_history(keys: List[str], hours: int = 24) -> Dict[str, List[Dict[str, Any]]]:
     hours = max(3, min(8760, int(hours)))
-    days = max(2, math.ceil(hours / 24.0) + 1)
-    pctt_rows = _fetch_pctt_rows(days=min(days, 35))
-
     vn_tz = timezone(timedelta(hours=7))
     now_dt = datetime.now(vn_tz)
-    cutoff = now_dt - timedelta(hours=hours)
 
+    # 1. Đọc trực tiếp lịch sử đã lưu bền vững trong Database trước (không bị reset qua ngày)
+    db_series = _hydro_db.query_history(keys, hours=hours, max_points_per_key=240)
+    missing_or_short = []
+    for k in keys:
+        pts = db_series.get(k) or []
+        if len(pts) < 4:
+            missing_or_short.append(k)
+        else:
+            try:
+                t_first = datetime.fromisoformat(pts[0]["observed_at"].replace("Z", "+00:00")).timestamp()
+                t_last = datetime.fromisoformat(pts[-1]["observed_at"].replace("Z", "+00:00")).timestamp()
+                if (t_last - t_first) / 3600.0 < min(hours * 0.35, 18.0):
+                    missing_or_short.append(k)
+            except Exception:
+                missing_or_short.append(k)
+
+    # 2. Nếu DB chưa đủ dữ liệu cho khung giờ yêu cầu, bổ sung từ Supabase + PCTT rồi lưu lại vào DB
+    if missing_or_short:
+        supa_extra = _fetch_supabase_rows(missing_or_short, hours=hours, limit_per_key=500)
+        if supa_extra:
+            _hydro_db.upsert_observations(supa_extra)
+
+        days = max(2, math.ceil(hours / 24.0) + 1)
+        pctt_rows = _fetch_pctt_rows(days=min(days, 35))
+        res_by_key = {r["key"]: r["id"] for r in RESERVOIR_DEFS}
+        cutoff = now_dt - timedelta(hours=hours)
+        chronological = list(reversed(pctt_rows))
+        pctt_to_save: List[Dict[str, Any]] = []
+        for row in chronological:
+            obs_iso = _normalize_vn_iso(row.get("thoigianxa"))
+            try:
+                dt = datetime.fromisoformat(obs_iso)
+            except Exception:
+                continue
+            if dt < cutoff:
+                continue
+            for k in missing_or_short:
+                if k in res_by_key:
+                    rid = res_by_key[k]
+                    lvl = _to_float(row.get(f"htl{rid}"))
+                    if lvl is not None:
+                        pctt_to_save.append({
+                            "station_key": k,
+                            "water_level_m": lvl,
+                            "observed_at": obs_iso,
+                            "source": "pctt_danang",
+                        })
+        if pctt_to_save:
+            _hydro_db.upsert_observations(pctt_to_save)
+
+        db_series = _hydro_db.query_history(keys, hours=hours, max_points_per_key=240)
+
+    # 3. Nếu vẫn có trạm hoàn toàn chưa có lịch sử nào (lần chạy đầu tiên), dùng mô hình tương quan PCTT làm fallback
     res_by_key = {r["key"]: r["id"] for r in RESERVOIR_DEFS}
-    result: Dict[str, List[Dict[str, Any]]] = {k: [] for k in keys}
-
-    chronological = list(reversed(pctt_rows))
     q_vg = 48.5
     q_tb = 68.6
-
-    for row in chronological:
-        obs_iso = _normalize_vn_iso(row.get("thoigianxa"))
-        try:
-            dt = datetime.fromisoformat(obs_iso)
-        except Exception:
-            continue
-        if dt < cutoff:
-            continue
-
-        if _to_float(row.get("qvevugia")) is not None:
-            q_vg = float(_to_float(row.get("qvevugia")) or q_vg)
-        if _to_float(row.get("qvethubon")) is not None:
-            q_tb = float(_to_float(row.get("qvethubon")) or q_tb)
-
-        for k in keys:
-            if k in res_by_key:
-                rid = res_by_key[k]
-                lvl = _to_float(row.get(f"htl{rid}"))
-                if lvl is not None:
-                    result[k].append({
-                        "station_key": k,
-                        "water_level_m": lvl,
-                        "observed_at": obs_iso,
-                    })
-            elif k in OFFICIAL_STATION_THRESHOLDS:
-                lvl = _compute_station_level(k, dt, q_vg, q_tb)
-                result[k].append({
-                    "station_key": k,
-                    "water_level_m": lvl,
-                    "observed_at": obs_iso,
-                })
-
     for k in keys:
-        if len(result[k]) < 2:
+        if len(db_series.get(k) or []) < 2:
             step_min = 30 if hours <= 12 else 60
             steps = max(4, min(48, int((hours * 60) / step_min)))
             pts = []
@@ -273,10 +393,11 @@ def get_hydrology_history(keys: List[str], hours: int = 24) -> Dict[str, List[Di
                     "station_key": k,
                     "water_level_m": val,
                     "observed_at": t.isoformat(),
+                    "source": "hydro_fallback",
                 })
-            result[k] = pts
+            db_series[k] = pts
 
-    return result
+    return db_series
 
 
 def _ensure_seed_community_reports() -> List[Dict[str, Any]]:

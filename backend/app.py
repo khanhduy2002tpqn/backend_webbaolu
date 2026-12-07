@@ -553,8 +553,9 @@ if os.path.exists(ALERTS_CACHE_FILE):
 
 
 def _collect_all_data_sync() -> None:
-    """Thu thập ngầm toàn bộ dữ liệu thủy văn + cộng đồng vào RAM cache để App/Web mở là hiển thị ngay."""
+    """Thu thập ngầm toàn bộ dữ liệu thủy văn + cộng đồng, lưu bền vững vào Database và cập nhật RAM cache."""
     try:
+        sync_res = hydrology_service.sync_to_database(backfill_days=7)
         snap = hydrology_service.get_hydrology_snapshot()
         default_keys = ["hoi-an", "ai-nghia", "cau-lau", "thanh-my", "nong-son", "giao-thuy", "cam-le"]
         hist = hydrology_service.get_hydrology_history(default_keys, hours=24)
@@ -563,10 +564,15 @@ def _collect_all_data_sync() -> None:
             "hydrology_snapshot": snap,
             "hydrology_history_24h": hist,
             "community_reports": comm,
+            "db_stats": sync_res.get("db_stats"),
             "collected_at": _vn_now_str(),
             "collected_epoch": time.time(),
         })
-        print(f"[Collector] Đã thu thập & cache dữ liệu lúc {collected_data_cache['collected_at']}")
+        print(
+            f"[Collector] Đã lưu {sync_res.get('saved_rows', 0)} bản ghi vào DB "
+            f"({sync_res.get('db_stats', {}).get('backend', 'sqlite')}: "
+            f"{sync_res.get('db_stats', {}).get('total_rows', 0)} tổng) lúc {collected_data_cache['collected_at']}"
+        )
     except Exception as exc:
         print(f"[Collector] Lỗi thu thập định kỳ: {exc}")
 
@@ -623,8 +629,13 @@ def api_hydrology_history(keys: str = "hoi-an,ai-nghia,cau-lau", hours: int = 24
         and (time.time() - float(collected_data_cache.get("collected_epoch", 0.0)) < 180.0)
         and all(k in cached_hist for k in key_list)
     ):
-        return {"series": {k: cached_hist[k] for k in key_list}}
-    return {"series": hydrology_service.get_hydrology_history(key_list, hours=hours)}
+        return {"series": {k: cached_hist[k] for k in key_list}, "source": "database"}
+    return {"series": hydrology_service.get_hydrology_history(key_list, hours=hours), "source": "database"}
+
+
+@app.get("/api/hydrology/db-stats")
+def api_hydrology_db_stats():
+    return hydrology_service.get_database_stats()
 
 
 @app.get("/api/hydrology/community")
