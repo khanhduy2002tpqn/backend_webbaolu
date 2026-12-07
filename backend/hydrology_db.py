@@ -77,9 +77,12 @@ class HydrologyDatabase:
         url = self.database_url
         if url.startswith("postgres://"):
             url = "postgresql://" + url[len("postgres://"):]
+        if "sslmode=" not in url and not any(h in url for h in ("localhost", "127.0.0.1")):
+            sep = "&" if "?" in url else "?"
+            url = f"{url}{sep}sslmode=require"
         if kind == "psycopg3":
-            return mod.connect(url)
-        return mod.connect(url)
+            return mod.connect(url, prepare_threshold=None, connect_timeout=10)
+        return mod.connect(url, connect_timeout=10)
 
     def _init_schema(self) -> None:
         with self._lock:
