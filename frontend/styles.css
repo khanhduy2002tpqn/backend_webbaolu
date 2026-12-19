@@ -2613,3 +2613,315 @@ button, input, select, textarea {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==========================================================================
+   ESP32 4-STATION SA BÀN WATER LEVEL PANEL & CAMIP ATTACHED SENSOR
+   ========================================================================== */
+.esp-saban-card {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+}
+
+.esp-saban-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.esp-saban-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.esp-saban-title-group h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #f1f5f9;
+}
+
+.esp-saban-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.esp-station-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 1100px) {
+  .esp-station-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .esp-station-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.esp-station-tile {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 12px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.esp-station-tile.level-safe {
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.esp-station-tile.level-bd1 {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.esp-station-tile.level-bd2 {
+  border-color: rgba(249, 115, 22, 0.55);
+  background: rgba(249, 115, 22, 0.08);
+}
+
+.esp-station-tile.level-bd3 {
+  border-color: rgba(239, 68, 68, 0.85);
+  background: rgba(239, 68, 68, 0.14);
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), 0 0 18px rgba(239, 68, 68, 0.22);
+}
+
+.esp-st-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.esp-st-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+
+.esp-st-zone {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.esp-st-mid {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.esp-st-cm {
+  font-size: 20px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.esp-station-tile.level-bd3 .esp-st-cm {
+  color: #fca5a5;
+}
+
+.esp-station-tile.level-bd2 .esp-st-cm {
+  color: #fdba74;
+}
+
+.esp-station-tile.level-bd1 .esp-st-cm {
+  color: #fcd34d;
+}
+
+.esp-st-cm small {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.esp-st-sub {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.esp-bar-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.esp-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #38bdf8);
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.level-bd1 .esp-bar-fill {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.level-bd2 .esp-bar-fill {
+  background: linear-gradient(90deg, #f97316, #fb923c);
+}
+
+.level-bd3 .esp-bar-fill {
+  background: linear-gradient(90deg, #dc2626, #f43f5e);
+}
+
+.esp-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.esp-tick.bd3 {
+  background: rgba(248, 113, 113, 0.9);
+}
+
+.esp-st-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.water-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.water-tag.safe {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.water-tag.bd1 {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+
+.water-tag.bd2 {
+  background: rgba(249, 115, 22, 0.2);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.5);
+}
+
+.water-tag.bd3 {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.7);
+  animation: espBd3Pulse 1.2s infinite;
+}
+
+@keyframes espBd3Pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+}
+
+/* CamIP Modal Attached ESP32 Water Sensor Card */
+.cam-esp-water-card {
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  padding: 11px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cam-esp-water-card.level-bd3 {
+  border-color: rgba(239, 68, 68, 0.85);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.cam-esp-water-card.level-bd2 {
+  border-color: rgba(249, 115, 22, 0.6);
+  background: rgba(249, 115, 22, 0.1);
+}
+
+.cam-esp-water-card.level-bd1 {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.cam-esp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cam-esp-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #38bdf8;
+  margin-bottom: 2px;
+}
+
+.cam-esp-head strong {
+  font-size: 12.5px;
+  color: #f8fafc;
+}
+
+.cam-esp-metrics {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cam-esp-val {
+  font-size: 22px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.cam-esp-water-card.level-bd3 .cam-esp-val {
+  color: #fca5a5;
+}
+
+.cam-esp-sub {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.cam-esp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #94a3b8;
+}

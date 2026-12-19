@@ -176,6 +176,7 @@
     camModalOpen: false,
     activeCamTab: 'live',
     activeCamStation: CAMIP_CAMERAS[0],
+    espWaterData: null,
     camServerOnline: false,
     camStatus: null,
     waterZone: [],
@@ -499,13 +500,18 @@
   }
 
   function updateCamStationMarkerStatus(isOnline) {
+    const camSensor = state.espWaterData?.cam_sensor || null;
+    const espOnline = Boolean(state.espWaterData?.esp_online);
+    const sensorLine = camSensor
+      ? `<br/>💧 Mực nước ESP32: <strong>${Number(camSensor.water_cm || 0).toFixed(2).replace('.', ',')} cm (${Math.round(Number(camSensor.percent || 0))}%)</strong> — <strong>${escapeHtml(camSensor.alert_label || 'An toàn')}</strong>${espOnline ? '' : ' (Chờ ESP32)'}`
+      : '';
     state.camMarkerById.forEach(({ marker, cam }) => {
       if (!cam.hasLiveCam) return;
       marker.setIcon(buildCamMarkerIcon(cam, isOnline));
       marker.setTooltipContent(
         isOnline
-          ? `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>🟢 Đang trực tuyến (Online) • Click để mở Live AI &amp; Kho Video 20s`
-          : `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>🔴 Đang ngoại tuyến (Offline) • Click để xem trạng thái`
+          ? `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>🟢 Đang trực tuyến (Online) • Click để mở Live AI &amp; Kho Video 20s${sensorLine}`
+          : `<strong>🎥 ${escapeHtml(cam.name)}</strong><br/>🔴 Đang ngoại tuyến (Offline) • Click để xem trạng thái${sensorLine}`
       );
     });
   }
@@ -1153,17 +1159,23 @@
     }
   }
 
-  // Calibrated M1 early-warning parameters (synced with BAO_CAO_V11.docx)
-  // H_pred(t + tau) = alpha * [H_source(t) + (tau - t_lag) * v_source(t)] + beta
-  // H* = 2.80 m at Point 1 corresponds to ~3.53 m at Ai Nghia ((2.80 + 0.45) / 0.92)
+  // Calibrated two-branch M1 early-warning parameters (synced with LU-BAO-CAO-TP_V17_FINAL.docx)
+  // Route: Giao Thủy (upstream Hs) -> Câu Lâu (downstream Hd), L = 4 h, Δ = 1 h
+  // Branch 1 (0 < tau <= L): H_pred(t + tau) = alpha * Hs(t + tau - L) + beta (observed historical Hs)
+  // Branch 2 (tau > L):      H_pred(t + tau) = alpha * [Hs(t) + (tau - L) * vs(t)] + beta (linear extrapolation)
+  // Thresholds at Câu Lâu: BĐ II H* = 3.00 m (Hs* = 6.14 m), BĐ III H* = 4.00 m (Hs* = 7.71 m)
   const M1_CONFIG = {
-    sourceKey: 'ai-nghia',
-    alpha: 0.92,
-    beta: -0.45,
-    tLagHours: 0.75, // 45 minutes
-    hStar: 2.80,     // Danger threshold H* at Point 1 (m)
-    horizonHours: 3.0,
-    focusHorizonHours: 2.0,
+    sourceKey: 'giao-thuy',
+    targetKey: 'cau-lau',
+    alpha: 0.6365,
+    beta: -0.906,
+    tLagHours: 4.0,      // L = 4 giờ (trung vị 4 đỉnh lũ trước Giai đoạn 2: 4,25 giờ -> 4 giờ)
+    deltaHours: 1.0,     // Δ = 1 giờ
+    vMin: 0.02,          // Ngưỡng lọc nhiễu vmin = 0,02 m/giờ
+    maxJumpPerHour: 1.0, // Ngưỡng lọc bước nhảy bất thường 1 m/giờ (Mục 4.2b)
+    hStarBD2: 3.00,      // BĐ II Câu Lâu = 3,00 m -> Hs* = 6,14 m
+    hStarBD3: 4.00,      // BĐ III Câu Lâu = 4,00 m -> Hs* = 7,71 m
+    tMaxHours: 7.0,      // Tmax = 7 giờ trên tuyến kiểm chứng Giao Thủy – Câu Lâu
   };
 
   function computePointForecast(key) {
@@ -1229,69 +1241,180 @@
   }
 
   function evaluateSurveyPoint1M1(groupedSeries) {
-    const row = state.readingsByKey.get(M1_CONFIG.sourceKey);
-    const hSourceNow = Number(row?.water_level_m);
-    const hasData = row?.water_level_m != null && Number.isFinite(hSourceNow);
+    const srcRow = state.readingsByKey.get(M1_CONFIG.sourceKey);
+    const tgtRow = state.readingsByKey.get(M1_CONFIG.targetKey);
+    const hSourceNow = Number(srcRow?.water_level_m);
+    const hasSourceData = srcRow?.water_level_m != null && Number.isFinite(hSourceNow);
+    const hTargetNow = Number(tgtRow?.water_level_m);
+    const hasTargetData = tgtRow?.water_level_m != null && Number.isFinite(hTargetNow);
 
-    if (!hasData) {
+    if (!hasSourceData) {
       return {
         status: 'Không đủ căn cứ dự báo',
         color: '#64748B',
-        valHtml: `-- m <small style="font-size:12px;color:#64748B">(H* = 2,80 m)</small>`,
-        advice: 'Thiếu dữ liệu hoặc chậm cập nhật từ trạm nguồn Ái Nghĩa — hệ thống không kết luận an toàn (Fail-Safe).',
+        valHtml: `-- m <small style="font-size:12px;color:#64748B">(BĐ II: 3,00 m • BĐ III: 4,00 m)</small>`,
+        advice: 'Thiếu dữ liệu hoặc chậm cập nhật từ trạm nguồn Giao Thủy — hệ thống không kết luận an toàn (Fail-Safe).',
       };
     }
 
-    // Compute upstream rise velocity v_source (m/h)
-    const series = groupedSeries?.get(M1_CONFIG.sourceKey) || [];
-    let vPerHour = 0.0;
-    if (series.length >= 2) {
-      const first = series[0];
-      const last = series[series.length - 1];
-      const t1 = Date.parse(first.observed_at || '');
-      const t2 = Date.parse(last.observed_at || '');
-      const dtH = Number.isFinite(t1) && Number.isFinite(t2) && t2 > t1 ? (t2 - t1) / 3600000 : 4.0;
-      const dh = Number(last.water_level_m) - Number(first.water_level_m);
-      if (Number.isFinite(dh) && dtH > 0.05) {
-        vPerHour = dh / dtH;
+    const rawSeries = groupedSeries?.get(M1_CONFIG.sourceKey) || [];
+    const points = rawSeries
+      .map((pt) => ({
+        val: Number(pt?.water_level_m),
+        ts: Date.parse(pt?.observed_at || ''),
+      }))
+      .filter((pt) => Number.isFinite(pt.val) && Number.isFinite(pt.ts))
+      .sort((a, b) => a.ts - b.ts);
+
+    const parsedNowTs = Date.parse(srcRow?.observed_at || '');
+    const tNowMs = Number.isFinite(parsedNowTs)
+      ? parsedNowTs
+      : points.length > 0
+      ? points[points.length - 1].ts
+      : Date.now();
+
+    if (points.length === 0 || Math.abs(points[points.length - 1].ts - tNowMs) > 30 * 60 * 1000) {
+      points.push({ val: hSourceNow, ts: tNowMs });
+    }
+
+    const findObservedAt = (targetMs, tolMs = 40 * 60 * 1000) => {
+      let best = null;
+      let bestDiff = Infinity;
+      for (let i = 0; i < points.length; i += 1) {
+        const diff = Math.abs(points[i].ts - targetMs);
+        if (diff <= tolMs && diff < bestDiff) {
+          best = points[i];
+          bestDiff = diff;
+        }
+      }
+      return best;
+    };
+
+    // Compute upstream velocity vs(t) over Δ = 1 giờ and reject anomalous jumps (> 1 m/h)
+    let vPerHour = null;
+    const prev1hPt = findObservedAt(tNowMs - M1_CONFIG.deltaHours * 3600000);
+    if (prev1hPt && tNowMs > prev1hPt.ts) {
+      const dtH = (tNowMs - prev1hPt.ts) / 3600000;
+      const candV = (hSourceNow - prev1hPt.val) / dtH;
+      if (Number.isFinite(candV) && Math.abs(candV) <= M1_CONFIG.maxJumpPerHour) {
+        vPerHour = candV;
+      }
+    } else if (points.length >= 2) {
+      const prevPt = points[points.length - 2];
+      const dtH = (tNowMs - prevPt.ts) / 3600000;
+      if (dtH >= 0.05 && dtH <= 3.0) {
+        const candV = (hSourceNow - prevPt.val) / dtH;
+        if (Number.isFinite(candV) && Math.abs(candV) <= M1_CONFIG.maxJumpPerHour) {
+          vPerHour = candV;
+        }
       }
     }
 
-    const hNow = Math.max(0, M1_CONFIG.alpha * hSourceNow + M1_CONFIG.beta);
-    const predAt = (tauH) =>
-      Math.max(0, M1_CONFIG.alpha * (hSourceNow + (tauH - M1_CONFIG.tLagHours) * vPerHour) + M1_CONFIG.beta);
+    // Two-branch M1 water-level forecast (Branch 1: 0 < tau <= L uses observed history; Branch 2: tau > L extrapolates)
+    const predAt = (tauH) => {
+      if (tauH > 0 && tauH <= M1_CONFIG.tLagHours) {
+        if (Math.abs(tauH - M1_CONFIG.tLagHours) < 1e-6) {
+          return Math.max(0, M1_CONFIG.alpha * hSourceNow + M1_CONFIG.beta);
+        }
+        const obs = findObservedAt(tNowMs + (tauH - M1_CONFIG.tLagHours) * 3600000);
+        if (!obs) return null;
+        return Math.max(0, M1_CONFIG.alpha * obs.val + M1_CONFIG.beta);
+      }
+      if (tauH > M1_CONFIG.tLagHours) {
+        if (vPerHour === null) return null;
+        return Math.max(0, M1_CONFIG.alpha * (hSourceNow + (tauH - M1_CONFIG.tLagHours) * vPerHour) + M1_CONFIG.beta);
+      }
+      return null;
+    };
+
+    const obsLag = findObservedAt(tNowMs - M1_CONFIG.tLagHours * 3600000);
+    const hNowDisplay = hasTargetData
+      ? hTargetNow
+      : obsLag
+      ? Math.max(0, M1_CONFIG.alpha * obsLag.val + M1_CONFIG.beta)
+      : Math.max(0, M1_CONFIG.alpha * hSourceNow + M1_CONFIG.beta);
+
     const hPred1h = predAt(1.0);
-    const hPred2h = predAt(2.0);
     const hPred3h = predAt(3.0);
+    const hPred4h = predAt(4.0);
+    const hPred5h = predAt(5.0);
+    const hPred7h = predAt(7.0);
+    const fmt = (v) => (v != null && Number.isFinite(v) ? `${v.toFixed(2)}m` : '--');
+    const detailSub = `<small style="font-size:12px;color:#64748B">(1h: ${fmt(hPred1h)} • 3h: ${fmt(hPred3h)} • 4h: ${fmt(hPred4h)} • 5h: ${fmt(hPred5h)} • 7h: ${fmt(hPred7h)})</small>`;
 
-    if (hNow >= M1_CONFIG.hStar) {
+    if (hasTargetData && hTargetNow >= M1_CONFIG.hStarBD3) {
       return {
-        status: 'Đã đạt ngưỡng H* (2,80 m)',
+        status: 'Đã đạt ngưỡng BĐ III (4,00 m)',
         color: '#DC2626',
-        valHtml: `${hNow.toFixed(2)} m <small style="font-size:12px;color:#DC2626">(vượt H* = 2,80 m)</small>`,
-        advice: `Mực nước quy đổi tại Điểm khảo sát 1 đã đạt ngưỡng nguy hiểm H* = 2,80 m (Ái Nghĩa: ${hSourceNow.toFixed(2)} m, mốc tương ứng 3,53 m). Kích hoạt cảnh báo và giám sát Camera AI.`,
+        valHtml: `${hNowDisplay.toFixed(2)} m <small style="font-size:12px;color:#DC2626">(vượt BĐ III = 4,00 m)</small>`,
+        advice: `Mực nước thực đo tại Câu Lâu đã đạt ngưỡng BĐ III = 4,00 m (Giao Thủy: ${hSourceNow.toFixed(2)} m). Kích hoạt cảnh báo và giám sát Camera AI.`,
       };
     }
 
-    if (vPerHour > 0.02) {
-      const reqSrc = (M1_CONFIG.hStar - M1_CONFIG.beta) / M1_CONFIG.alpha;
-      const tHitHours = M1_CONFIG.tLagHours + (reqSrc - hSourceNow) / vPerHour;
-      const tHitMin = Math.round(tHitHours * 60);
-      if (tHitMin > 0 && tHitMin <= M1_CONFIG.horizonHours * 60) {
-        return {
-          status: `Cảnh báo sớm • Chạm H* sau ~${tHitMin} phút`,
-          color: tHitMin <= 75 ? '#DC2626' : '#D97706',
-          valHtml: `${hNow.toFixed(2)} m → ${hPred3h.toFixed(2)} m <small style="font-size:12px;color:#64748B">(1h: ${hPred1h.toFixed(2)}m • 2h: ${hPred2h.toFixed(2)}m • 3h: ${hPred3h.toFixed(2)}m)</small>`,
-          advice: `Mô hình M1 (Ái Nghĩa ${hSourceNow.toFixed(2)} m, v = +${vPerHour.toFixed(2)} m/h, t_lag = 45 phút) dự báo vượt ngưỡng H* = 2,80 m trong 1–3 giờ tới.`,
-        };
+    const computeTimeToThreshold = (hStar) => {
+      const hsStar = (hStar - M1_CONFIG.beta) / M1_CONFIG.alpha;
+      if (hSourceNow >= hsStar) {
+        const winStartMs = tNowMs - M1_CONFIG.tLagHours * 3600000 - 15 * 60 * 1000;
+        let t0Ms = tNowMs;
+        for (let i = points.length - 1; i >= 0; i -= 1) {
+          if (points[i].ts > tNowMs) continue;
+          if (points[i].ts < winStartMs) break;
+          if (points[i].val >= hsStar) {
+            t0Ms = points[i].ts;
+          } else {
+            break;
+          }
+        }
+        const tHitHours = (t0Ms + M1_CONFIG.tLagHours * 3600000 - tNowMs) / 3600000;
+        if (tHitHours > 0 && tHitHours <= M1_CONFIG.tLagHours) {
+          return { tHitHours, branch: 'khẩn cấp (0 < T̂ ≤ L)', hsStar };
+        }
+      } else if (M1_CONFIG.alpha > 0 && vPerHour !== null && vPerHour > M1_CONFIG.vMin) {
+        const tHitHours = M1_CONFIG.tLagHours + (hsStar - hSourceNow) / vPerHour;
+        if (tHitHours > M1_CONFIG.tLagHours && tHitHours <= M1_CONFIG.tMaxHours) {
+          return { tHitHours, branch: 'ngoại suy (L < T̂ ≤ Tmax)', hsStar };
+        }
       }
+      return null;
+    };
+
+    const alertBD3 = computeTimeToThreshold(M1_CONFIG.hStarBD3);
+    if (alertBD3) {
+      const tHitMin = Math.round(alertBD3.tHitHours * 60);
+      const bd2Note = hasTargetData && hTargetNow >= M1_CONFIG.hStarBD2 ? 'Câu Lâu đã vượt BĐ II (3,00 m); ' : '';
+      return {
+        status: `Cảnh báo sớm • Chạm BĐ III (4,00 m) sau ~${alertBD3.tHitHours.toFixed(1)} giờ (${tHitMin} phút)`,
+        color: '#DC2626',
+        valHtml: `${hNowDisplay.toFixed(2)} m → ${fmt(hPred7h)} ${detailSub}`,
+        advice: `${bd2Note}M1 nhánh ${alertBD3.branch} (Giao Thủy ${hSourceNow.toFixed(2)} m, L = 4 giờ, α = 0,6365, β = −0,906 m) dự báo chạm BĐ III (4,00 m) tại Câu Lâu trong Tmax = 7 giờ.`,
+      };
+    }
+
+    if (hasTargetData && hTargetNow >= M1_CONFIG.hStarBD2) {
+      return {
+        status: 'Đã đạt ngưỡng BĐ II (3,00 m)',
+        color: '#D97706',
+        valHtml: `${hNowDisplay.toFixed(2)} m <small style="font-size:12px;color:#D97706">(vượt BĐ II = 3,00 m)</small>`,
+        advice: `Mực nước thực đo tại Câu Lâu đã đạt ngưỡng BĐ II = 3,00 m (Giao Thủy: ${hSourceNow.toFixed(2)} m); chưa dự báo vượt BĐ III (4,00 m) trong 7 giờ tới.`,
+      };
+    }
+
+    const alertBD2 = computeTimeToThreshold(M1_CONFIG.hStarBD2);
+    if (alertBD2) {
+      const tHitMin = Math.round(alertBD2.tHitHours * 60);
+      return {
+        status: `Cảnh báo sớm • Chạm BĐ II (3,00 m) sau ~${alertBD2.tHitHours.toFixed(1)} giờ (${tHitMin} phút)`,
+        color: alertBD2.tHitHours <= M1_CONFIG.tLagHours ? '#DC2626' : '#D97706',
+        valHtml: `${hNowDisplay.toFixed(2)} m → ${fmt(hPred7h)} ${detailSub}`,
+        advice: `M1 nhánh ${alertBD2.branch} (Giao Thủy ${hSourceNow.toFixed(2)} m, L = 4 giờ, α = 0,6365, β = −0,906 m) dự báo chạm BĐ II (3,00 m) tại Câu Lâu trong Tmax = 7 giờ.`,
+      };
     }
 
     return {
-      status: 'Chưa dự báo đạt ngưỡng trong 1–3 giờ',
+      status: 'Chưa dự báo đạt ngưỡng trong khoảng dự báo (Tmax = 7 giờ)',
       color: '#059669',
-      valHtml: `${hNow.toFixed(2)} m → ${hPred3h.toFixed(2)} m <small style="font-size:12px;color:#64748B">(1h: ${hPred1h.toFixed(2)}m • 2h: ${hPred2h.toFixed(2)}m • 3h: ${hPred3h.toFixed(2)}m)</small>`,
-      advice: `Mô hình M1 (Ái Nghĩa: ${hSourceNow.toFixed(2)} m, t_lag = 45 phút) chưa ghi nhận vượt H* = 2,80 m trong 1–3 giờ tới; tiếp tục theo dõi liên tục.`,
+      valHtml: `${hNowDisplay.toFixed(2)} m → ${fmt(hPred4h)} (4h) • ${fmt(hPred7h)} (7h) <small style="font-size:12px;color:#64748B">(1h: ${fmt(hPred1h)} • 3h: ${fmt(hPred3h)} • 5h: ${fmt(hPred5h)})</small>`,
+      advice: `Mô hình M1 hai nhánh (Giao Thủy: ${hSourceNow.toFixed(2)} m, L = 4 giờ, α = 0,6365, β = −0,906 m) chưa dự báo vượt BĐ II (3,00 m) hay BĐ III (4,00 m) tại Câu Lâu trong 7 giờ tới (không đồng nghĩa an toàn; chỉ số Câu Lâu không đại diện trực tiếp cho Điện Bàn Tây khi chưa đo đạc tại chỗ).`,
     };
   }
 
@@ -1442,17 +1565,19 @@
         ...RIVER_STATIONS.map((s) => ({ ...s, isRes: false })),
         ...RESERVOIRS.map((r) => ({ ...r, isRes: true })),
       ];
-      const since4h = new Date(Date.now() - 4 * 3600 * 1000).toISOString();
+      const nowMs = Date.now();
+      const since8h = new Date(nowMs - 8 * 3600 * 1000).toISOString();
+      const since4hMs = nowMs - 4 * 3600 * 1000;
       const keysCsv = allPoints.map((m) => m.key).join(',');
 
       let obsRows = await supaFetchJson(
-        `/rest/v1/water_observations?select=station_key,water_level_m,observed_at&station_key=in.(${keysCsv})&observed_at=gte.${encodeURIComponent(since4h)}&order=observed_at.asc&limit=1000`
+        `/rest/v1/water_observations?select=station_key,water_level_m,observed_at&station_key=in.(${keysCsv})&observed_at=gte.${encodeURIComponent(since8h)}&order=observed_at.asc&limit=1000`
       ).catch(() => []);
 
       if (!Array.isArray(obsRows) || obsRows.length === 0) {
-        const hist4h = await camFetchJson(`/api/hydrology/history?keys=${encodeURIComponent(keysCsv)}&hours=4`);
+        const hist8h = await camFetchJson(`/api/hydrology/history?keys=${encodeURIComponent(keysCsv)}&hours=8`);
         obsRows = [];
-        Object.values(hist4h?.series || {}).forEach((arr) => {
+        Object.values(hist8h?.series || {}).forEach((arr) => {
           (arr || []).forEach((pt) => obsRows.push(pt));
         });
       }
@@ -1466,9 +1591,14 @@
 
       state.forecastDiffsByKey = new Map();
       grouped.forEach((series, k) => {
-        if (series.length >= 2) {
-          const first = Number(series[0].water_level_m);
-          const last = Number(series[series.length - 1].water_level_m);
+        const recent4h = series.filter((pt) => {
+          const ts = Date.parse(pt.observed_at || '');
+          return Number.isFinite(ts) && ts >= since4hMs;
+        });
+        const targetSeries = recent4h.length >= 2 ? recent4h : series;
+        if (targetSeries.length >= 2) {
+          const first = Number(targetSeries[0].water_level_m);
+          const last = Number(targetSeries[targetSeries.length - 1].water_level_m);
           if (Number.isFinite(first) && Number.isFinite(last)) {
             state.forecastDiffsByKey.set(k, Number((last - first).toFixed(2)));
           }
@@ -1489,8 +1619,8 @@
       const p1 = evaluateSurveyPoint1M1(grouped);
       const p2 = evaluateSurveyPoint2Dt609();
 
-      const dbtCard1Html = `<div class="fc-card special-dbt" data-open-detail="ai-nghia">
-        <div class="fc-name">Điểm khảo sát 1 • Xã Điện Bàn Tây (Mô hình M1)</div>
+      const dbtCard1Html = `<div class="fc-card special-dbt" data-open-detail="giao-thuy">
+        <div class="fc-name">Tuyến kiểm chứng Giao Thủy → Câu Lâu (Mô hình M1 • 2 nhánh)</div>
         <div class="fc-trend" style="color:${p1.color}">${escapeHtml(p1.status)}</div>
         <div class="fc-val mono">${p1.valHtml}</div>
         <div class="fc-note">${escapeHtml(p1.advice)}</div>
@@ -1804,6 +1934,10 @@
       const status = await camFetchJson('/api/status');
       state.camServerOnline = true;
       state.camStatus = status;
+
+      if (status.esp_water_levels) {
+        applyEspWaterLevels(status.esp_water_levels);
+      }
 
       if (Array.isArray(status.water_zone) && status.water_zone.length >= 3) {
         state.waterZone = status.water_zone;
@@ -2155,6 +2289,16 @@
         }
         renderLiveZoneSvgOverlay();
         renderZoneStudioCanvas();
+      }
+      if (payload.esp_water_levels) {
+        applyEspWaterLevels(payload.esp_water_levels);
+      }
+      return;
+    }
+
+    if (payload.type === 'ESP_WATER_LEVELS_UPDATED') {
+      if (payload.data) {
+        applyEspWaterLevels(payload.data);
       }
       return;
     }
@@ -3115,6 +3259,135 @@
     if ($('inpServerHost')) $('inpServerHost').value = state.serverHost;
   }
 
+  /* ==========================================================================
+     10. ESP32 4-STATION SA BÀN WATER LEVEL & CAMIP ATTACHED SENSOR
+     ========================================================================== */
+
+  function espLevelClasses(alertLevel) {
+    const lv = String(alertLevel || 'AN_TOAN').toUpperCase();
+    if (lv === 'BD3') return { tileCls: 'level-bd3', tagCls: 'bd3', label: 'BÁO ĐỘNG 3' };
+    if (lv === 'BD2') return { tileCls: 'level-bd2', tagCls: 'bd2', label: 'BÁO ĐỘNG 2' };
+    if (lv === 'BD1') return { tileCls: 'level-bd1', tagCls: 'bd1', label: 'BÁO ĐỘNG 1' };
+    return { tileCls: 'level-safe', tagCls: 'safe', label: 'An toàn' };
+  }
+
+  function formatViDecimal(num, digits = 2) {
+    const n = Number(num);
+    if (!Number.isFinite(n)) return '0,00';
+    return n.toFixed(digits).replace('.', ',');
+  }
+
+  function applyEspWaterLevels(data) {
+    if (!data || typeof data !== 'object') return;
+    state.espWaterData = data;
+
+    const espOnline = Boolean(data.esp_online);
+    const stations = Array.isArray(data.stations) ? data.stations : [];
+    const bd3Count = Number(data.bd3_count ?? stations.filter((s) => s.is_bd3).length);
+    const camIdx = Number(data.cam_sensor_index || 4);
+
+    if ($('espConnPill')) {
+      $('espConnPill').className = `conn-pill ${espOnline ? 'online' : 'offline'}`;
+      $('espConnPill').textContent = espOnline ? 'ESP32 ONLINE' : 'CHỜ ESP32';
+    }
+    if ($('espBd3Summary')) {
+      $('espBd3Summary').className = `water-tag ${bd3Count > 0 ? 'bd3' : 'safe'}`;
+      $('espBd3Summary').textContent = bd3Count > 0 ? `${bd3Count}/4 trạm BĐ3` : '0/4 trạm BĐ3';
+    }
+    if ($('espDeviceLabel')) {
+      $('espDeviceLabel').textContent = `ESP32: ${data.device_id || 'esp32-saban-01'}`;
+    }
+    if ($('espUpdatedAt')) {
+      $('espUpdatedAt').textContent = data.updated_at ? `Cập nhật: ${data.updated_at}` : 'Chưa có dữ liệu POST';
+    }
+
+    const grid = $('espStationGrid');
+    if (grid && stations.length > 0) {
+      grid.innerHTML = stations
+        .map((st) => {
+          const ui = espLevelClasses(st.alert_level);
+          const pct = Math.max(0, Math.min(100, Number(st.percent || 0)));
+          const cmTxt = formatViDecimal(st.water_cm, 2);
+          const isCamAttached = Number(st.index) === camIdx;
+          return `<div class="esp-station-tile ${ui.tileCls}">
+            <div class="esp-st-top">
+              <div>
+                <div class="esp-st-name">${escapeHtml(st.name || `Trạm ${st.index}`)}</div>
+                <div class="esp-st-zone">${escapeHtml(st.zone || '')}${isCamAttached ? ' • 🎥 Gắn Cam' : ''}</div>
+              </div>
+              <span class="water-tag ${ui.tagCls}">${escapeHtml(st.alert_label || ui.label)}</span>
+            </div>
+            <div class="esp-st-mid">
+              <div class="esp-st-cm mono">${cmTxt} <small>cm</small></div>
+              <div class="esp-st-sub mono">${Math.round(pct)}% • ADC ${Number(st.adc || 0)}</div>
+            </div>
+            <div class="esp-bar-track">
+              <div class="esp-bar-fill" style="width:${pct.toFixed(1)}%"></div>
+              <span class="esp-tick" style="left:25%" title="BĐ1"></span>
+              <span class="esp-tick" style="left:50%" title="BĐ2"></span>
+              <span class="esp-tick bd3" style="left:75%" title="BĐ3"></span>
+            </div>
+            <div class="esp-st-foot mono">
+              <span>${escapeHtml(st.pin_hint || `Sensor ${st.index}`)}</span>
+              <span>${st.is_bd3 ? '⚠️ Ngập mức BĐ3' : 'Không báo BĐ3'}</span>
+            </div>
+          </div>`;
+        })
+        .join('');
+    }
+
+    // Update attached water-level sensor in CamIP Station (Modal + Map + KPI)
+    const camSensor = data.cam_sensor || stations[camIdx - 1] || stations[0] || null;
+    if (camSensor) {
+      const cui = espLevelClasses(camSensor.alert_level);
+      const cpct = Math.max(0, Math.min(100, Number(camSensor.percent || 0)));
+      const ccm = formatViDecimal(camSensor.water_cm, 2);
+
+      if ($('camipModalWaterBadge')) {
+        $('camipModalWaterBadge').className = `water-tag ${cui.tagCls}`;
+        $('camipModalWaterBadge').textContent = `💧 ${ccm} cm • ${camSensor.alert_label || cui.label}`;
+      }
+      if ($('camEspWaterCard')) {
+        $('camEspWaterCard').className = `cam-esp-water-card ${cui.tileCls}`;
+      }
+      if ($('camEspSensorName')) {
+        $('camEspSensorName').textContent = camSensor.name || 'Cảm biến mực nước — Trạm CamIP';
+      }
+      if ($('camEspAlertBadge')) {
+        $('camEspAlertBadge').className = `water-tag ${cui.tagCls}`;
+        $('camEspAlertBadge').textContent = camSensor.alert_label || cui.label;
+      }
+      if ($('camEspWaterCm')) $('camEspWaterCm').textContent = ccm;
+      if ($('camEspPercent')) $('camEspPercent').textContent = `${Math.round(cpct)}%`;
+      if ($('camEspAdc')) $('camEspAdc').textContent = `ADC ${Number(camSensor.adc || 0)}`;
+      if ($('camEspConnState')) {
+        $('camEspConnState').textContent = espOnline ? 'ESP32 Online' : 'Chờ ESP32';
+      }
+      if ($('camEspBarFill')) $('camEspBarFill').style.width = `${cpct.toFixed(1)}%`;
+      if ($('camEspUpdatedAt')) {
+        $('camEspUpdatedAt').textContent = data.updated_at ? String(data.updated_at).slice(11, 19) : '--:--:--';
+      }
+      if ($('kpiCamVideos') && espOnline) {
+        $('kpiCamVideos').textContent = `💧 ${ccm} cm (${camSensor.alert_label || cui.label}) • Mở Cam →`;
+      }
+
+      const camConnected =
+        typeof state.camStatus?.raspi_online === 'boolean'
+          ? state.camStatus.raspi_online && Boolean(state.camStatus?.is_camera_connected ?? true)
+          : Boolean(state.camStatus?.is_camera_connected ?? state.camStatus?.camera_connected);
+      updateCamStationMarkerStatus(camConnected);
+    }
+  }
+
+  async function pollEspWaterLevels() {
+    try {
+      const data = await camFetchJson('/api/esp/water-levels');
+      applyEspWaterLevels(data);
+    } catch (_) {
+      // Ignore transient poll error; WebSocket or next poll will refresh
+    }
+  }
+
   async function bootstrap() {
     startSystemClock();
     await autoDiscoverRasPiCloudTunnel();
@@ -3131,10 +3404,12 @@
       loadForecastTrends(),
       loadCommunityReports(),
       refreshCamIpData(),
+      pollEspWaterLevels(),
     ]);
 
     // Periodic live telemetry refresh
     setInterval(pollCamIpStatus, 5000);
+    setInterval(pollEspWaterLevels, 2500);
     setInterval(loadCommunityReports, 15000);
     setInterval(() => {
       loadHydrologyData();

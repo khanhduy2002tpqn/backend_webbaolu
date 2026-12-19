@@ -206,6 +206,23 @@
             </div>
           </div>
 
+          <!-- ESP32 4-STATION SA BÀN WATER LEVEL PANEL -->
+          <section id="espSabanPanel" class="glass-card esp-saban-card">
+            <div class="esp-saban-head">
+              <div class="esp-saban-title-group">
+                <h2>💧 4 Trạm đo Sa bàn (Panel cảm biến mực nước ESP32)</h2>
+                <span id="espConnPill" class="conn-pill offline">CHỜ ESP32</span>
+                <span id="espBd3Summary" class="water-tag safe">0/4 trạm BĐ3</span>
+              </div>
+              <div class="esp-saban-meta mono">
+                <span id="espDeviceLabel">ESP32: esp32-saban-01</span>
+                <span>•</span>
+                <span id="espUpdatedAt">Chưa có dữ liệu POST</span>
+              </div>
+            </div>
+            <div id="espStationGrid" class="esp-station-grid"></div>
+          </section>
+
           <div class="overview-toolbar">
             <div class="view-switch" role="tablist">
               <button type="button" class="view-switch-btn active" data-ov="map">Bản đồ</button>
@@ -300,8 +317,8 @@
           <div class="glass-card padded-card" style="margin-top:16px">
             <div class="card-header">
               <div>
-                <h2>Dự báo xu thế 1–3 giờ tới</h2>
-                <p class="card-sub">Mô hình M1 (t_lag = 45 phút, α = 0,92, β = −0,45 m) &amp; xu thế các trạm trong 1–3 giờ tới</p>
+                <h2>Dự báo mực nước &amp; thời gian đạt ngưỡng (1–7 giờ tới)</h2>
+                <p class="card-sub">Mô hình M1 hai nhánh — Tuyến Giao Thủy → Câu Lâu (L = 4 giờ, α = 0,6365, β = −0,906 m, Tmax = 7 giờ) &amp; xu thế các trạm</p>
               </div>
             </div>
 
@@ -365,6 +382,7 @@
               <h2 id="camipModalStationName">Trạm CamIP — Điểm khảo sát 2 (ĐT609 Phong Thử)</h2>
               <span id="camipModalOnlineBadge" class="conn-pill offline">CONNECTING</span>
               <span id="camipModalThreatBadge" class="threat-tag safe">AN TOÀN</span>
+              <span id="camipModalWaterBadge" class="water-tag safe">💧 ESP: -- cm</span>
             </div>
             <p id="camipModalLocationMeta" class="mono">15.8892°N, 108.1730°E</p>
           </div>
@@ -415,6 +433,33 @@
             </div>
 
             <div class="cam-dock-col">
+              <!-- ESP32 WATER LEVEL SENSOR ATTACHED TO CAM STATION -->
+              <div id="camEspWaterCard" class="cam-esp-water-card level-safe">
+                <div class="cam-esp-head">
+                  <div>
+                    <span class="cam-esp-kicker">CẢM BIẾN MỰC NƯỚC (POST TỪ ESP32)</span>
+                    <strong id="camEspSensorName">Trạm 4 (Hạ lưu trái • Trạm CamIP)</strong>
+                  </div>
+                  <span id="camEspAlertBadge" class="water-tag safe">An toàn</span>
+                </div>
+                <div class="cam-esp-metrics">
+                  <div class="cam-esp-val mono"><span id="camEspWaterCm">0,00</span> <small>cm</small></div>
+                  <div class="cam-esp-sub mono">
+                    <span id="camEspPercent">0%</span> • <span id="camEspAdc">ADC 0</span> • <span id="camEspConnState">Chờ ESP32</span>
+                  </div>
+                </div>
+                <div class="esp-bar-track">
+                  <div id="camEspBarFill" class="esp-bar-fill" style="width:0%"></div>
+                  <span class="esp-tick" style="left:25%" title="Ngưỡng BĐ1 (25%)"></span>
+                  <span class="esp-tick" style="left:50%" title="Ngưỡng BĐ2 (50%)"></span>
+                  <span class="esp-tick bd3" style="left:75%" title="Ngưỡng BĐ3 (75%)"></span>
+                </div>
+                <div class="cam-esp-foot mono">
+                  <span>BĐ1: 1,0cm • BĐ2: 2,0cm • BĐ3: 3,0cm</span>
+                  <span id="camEspUpdatedAt">--:--:--</span>
+                </div>
+              </div>
+
               <div class="cam-dock-head">
                 <div>
                   <h3>Sự cố gần đây</h3>

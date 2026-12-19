@@ -194,6 +194,172 @@ class TriggerSimRequest(BaseModel):
     station_name: str = "Trạm CamIP — Điểm khảo sát 2 (ĐT609 Phong Thử)"
 
 
+# ==========================================================================
+# ESP32 4-STATION WATER LEVEL SENSOR PANEL (SA BÀN + TRẠM CAMIP)
+# ==========================================================================
+ESP_DEFAULT_STATIONS: List[Dict[str, Any]] = [
+    {
+        "index": 1,
+        "id": "saban-tram-1",
+        "name": "Trạm 1 (Thượng lưu trái)",
+        "zone": "Thượng lưu nhánh trái",
+        "pin_hint": "GPIO 34",
+        "lat": 15.8935,
+        "lng": 108.1655,
+    },
+    {
+        "index": 2,
+        "id": "saban-tram-2",
+        "name": "Trạm 2 (Thượng lưu phải)",
+        "zone": "Thượng lưu nhánh phải",
+        "pin_hint": "GPIO 35",
+        "lat": 15.8932,
+        "lng": 108.1795,
+    },
+    {
+        "index": 3,
+        "id": "saban-tram-3",
+        "name": "Trạm 3 (Hạ lưu phải)",
+        "zone": "Hạ lưu nhánh phải",
+        "pin_hint": "GPIO 32",
+        "lat": 15.8878,
+        "lng": 108.1782,
+    },
+    {
+        "index": 4,
+        "id": "saban-tram-4",
+        "name": "Trạm 4 (Hạ lưu trái • Trạm CamIP)",
+        "zone": "Hạ lưu nhánh trái — Gắn kèm Camera AI",
+        "pin_hint": "GPIO 33",
+        "lat": 15.889210,
+        "lng": 108.173016,
+    },
+]
+
+ESP_WATER_THRESHOLDS: Dict[str, float] = {
+    "adc_dry": 200.0,
+    "adc_wet": 2600.0,
+    "panel_height_cm": 4.0,
+    "bd1_pct": 25.0,
+    "bd2_pct": 50.0,
+    "bd3_pct": 75.0,
+}
+
+
+def _evaluate_esp_sensor(raw_item: Dict[str, Any], default_meta: Dict[str, Any]) -> Dict[str, Any]:
+    adc_raw = raw_item.get("adc")
+    pct_raw = raw_item.get("percent")
+    cm_raw = raw_item.get("water_cm")
+
+    adc_val: Optional[int] = None
+    if adc_raw is not None:
+        try:
+            adc_val = max(0, min(4095, int(round(float(adc_raw)))))
+        except Exception:
+            adc_val = None
+
+    if pct_raw is not None:
+        try:
+            pct = max(0.0, min(100.0, float(pct_raw)))
+        except Exception:
+            pct = 0.0
+    elif cm_raw is not None:
+        try:
+            pct = max(0.0, min(100.0, (float(cm_raw) / ESP_WATER_THRESHOLDS["panel_height_cm"]) * 100.0))
+        except Exception:
+            pct = 0.0
+    elif adc_val is not None:
+        span = max(1.0, ESP_WATER_THRESHOLDS["adc_wet"] - ESP_WATER_THRESHOLDS["adc_dry"])
+        pct = max(0.0, min(100.0, ((adc_val - ESP_WATER_THRESHOLDS["adc_dry"]) / span) * 100.0))
+    else:
+        pct = 0.0
+
+    if cm_raw is not None:
+        try:
+            water_cm = max(0.0, round(float(cm_raw), 2))
+        except Exception:
+            water_cm = round((pct / 100.0) * ESP_WATER_THRESHOLDS["panel_height_cm"], 2)
+    else:
+        water_cm = round((pct / 100.0) * ESP_WATER_THRESHOLDS["panel_height_cm"], 2)
+
+    pct = round(pct, 1)
+
+    # Đánh giá trực tiếp theo giá trị hiện tại — KHÔNG giữ chốt BĐ3 khi dòng nước bị chặn
+    if pct >= ESP_WATER_THRESHOLDS["bd3_pct"]:
+        alert_level = "BD3"
+        alert_label = "BÁO ĐỘNG 3"
+        severity = 3
+    elif pct >= ESP_WATER_THRESHOLDS["bd2_pct"]:
+        alert_level = "BD2"
+        alert_label = "BÁO ĐỘNG 2"
+        severity = 2
+    elif pct >= ESP_WATER_THRESHOLDS["bd1_pct"]:
+        alert_level = "BD1"
+        alert_label = "BÁO ĐỘNG 1"
+        severity = 1
+    else:
+        alert_level = "AN_TOAN"
+        alert_label = "An toàn"
+        severity = 0
+
+    return {
+        "index": int(raw_item.get("index") or default_meta["index"]),
+        "id": str(raw_item.get("id") or default_meta["id"]),
+        "name": str(raw_item.get("name") or default_meta["name"]),
+        "zone": str(raw_item.get("zone") or default_meta["zone"]),
+        "pin_hint": str(raw_item.get("pin_hint") or default_meta["pin_hint"]),
+        "lat": float(raw_item.get("lat") if raw_item.get("lat") is not None else default_meta["lat"]),
+        "lng": float(raw_item.get("lng") if raw_item.get("lng") is not None else default_meta["lng"]),
+        "adc": adc_val if adc_val is not None else 0,
+        "percent": pct,
+        "water_cm": water_cm,
+        "alert_level": alert_level,
+        "alert_label": alert_label,
+        "severity": severity,
+        "is_bd3": severity >= 3,
+        "is_alert": severity >= 1,
+        "has_water": pct >= 10.0,
+    }
+
+
+esp_water_state: Dict[str, Any] = {
+    "device_id": "esp32-saban-01",
+    "cam_station_id": "cam-dbt-dt609",
+    "cam_sensor_index": 4,
+    "stations": [_evaluate_esp_sensor({"adc": 0, "percent": 0.0, "water_cm": 0.0}, m) for m in ESP_DEFAULT_STATIONS],
+    "cam_sensor": None,
+    "last_update_epoch": 0.0,
+    "updated_at": "",
+}
+
+
+def get_esp_water_levels_payload() -> Dict[str, Any]:
+    last_ep = float(esp_water_state.get("last_update_epoch", 0.0))
+    age_s = round(time.time() - last_ep, 1) if last_ep > 0 else None
+    online = bool(last_ep > 0 and age_s is not None and age_s <= 15.0)
+    stations = list(esp_water_state.get("stations") or [])
+    cam_idx = int(esp_water_state.get("cam_sensor_index") or 4)
+    cam_sensor = esp_water_state.get("cam_sensor")
+    if cam_sensor is None and stations:
+        matched = next((s for s in stations if s.get("index") == cam_idx), stations[-1])
+        cam_sensor = dict(matched)
+    bd3_count = sum(1 for s in stations if s.get("is_bd3"))
+    alert_count = sum(1 for s in stations if s.get("is_alert"))
+    return {
+        "device_id": esp_water_state.get("device_id", "esp32-saban-01"),
+        "esp_online": online,
+        "last_update_age_s": age_s,
+        "updated_at": esp_water_state.get("updated_at", ""),
+        "cam_station_id": esp_water_state.get("cam_station_id", "cam-dbt-dt609"),
+        "cam_sensor_index": cam_idx,
+        "cam_sensor": cam_sensor,
+        "stations": stations,
+        "bd3_count": bd3_count,
+        "alert_count": alert_count,
+        "thresholds": dict(ESP_WATER_THRESHOLDS),
+    }
+
+
 def _is_edge_online() -> bool:
     age = time.time() - float(edge_station_state.get("last_heartbeat_epoch", 0.0))
     return bool(edge_station_state.get("tunnel_url")) and age <= 90.0
@@ -403,7 +569,67 @@ def get_status():
         "total_alerts": len(alert_history),
         "total_recordings": len(recorded_videos),
         "water_zone": water_zone_points,
+        "esp_water_levels": get_esp_water_levels_payload(),
     }
+
+
+@app.get("/api/esp/water-levels")
+def api_get_esp_water_levels():
+    return get_esp_water_levels_payload()
+
+
+@app.post("/api/esp/water-levels")
+async def api_post_esp_water_levels(payload: Dict[str, Any]):
+    """Nhận dữ liệu 4 panel cảm biến mực nước từ 1 mạch ESP32 và cập nhật tức thì lên Web."""
+    device_id = str(payload.get("device_id") or "esp32-saban-01")
+    cam_station_id = str(payload.get("cam_station_id") or "cam-dbt-dt609")
+    cam_sensor_index = int(payload.get("cam_sensor_index") or 4)
+    if cam_sensor_index < 1 or cam_sensor_index > 4:
+        cam_sensor_index = 4
+
+    raw_stations = payload.get("stations")
+    raw_sensors = payload.get("sensors")
+
+    evaluated: List[Dict[str, Any]] = []
+    if isinstance(raw_stations, list) and len(raw_stations) > 0:
+        for i, default_meta in enumerate(ESP_DEFAULT_STATIONS):
+            item = raw_stations[i] if i < len(raw_stations) and isinstance(raw_stations[i], dict) else {}
+            evaluated.append(_evaluate_esp_sensor(item, default_meta))
+    elif isinstance(raw_sensors, list) and len(raw_sensors) > 0:
+        for i, default_meta in enumerate(ESP_DEFAULT_STATIONS):
+            val = raw_sensors[i] if i < len(raw_sensors) else 0
+            item = val if isinstance(val, dict) else {"adc": val}
+            evaluated.append(_evaluate_esp_sensor(item, default_meta))
+    else:
+        # Hỗ trợ dạng phẳng s1..s4 hoặc adc1..adc4
+        for i, default_meta in enumerate(ESP_DEFAULT_STATIONS, start=1):
+            val = payload.get(f"s{i}", payload.get(f"adc{i}", payload.get(f"station_{i}", 0)))
+            item = val if isinstance(val, dict) else {"adc": val}
+            evaluated.append(_evaluate_esp_sensor(item, default_meta))
+
+    raw_cam = payload.get("cam_sensor")
+    if isinstance(raw_cam, dict):
+        cam_meta = dict(ESP_DEFAULT_STATIONS[cam_sensor_index - 1])
+        cam_meta["id"] = f"{cam_station_id}-sensor"
+        cam_meta["name"] = str(raw_cam.get("name") or "Cảm biến mực nước — Trạm CamIP")
+        cam_sensor_eval = _evaluate_esp_sensor(raw_cam, cam_meta)
+    else:
+        cam_sensor_eval = None
+
+    esp_water_state["device_id"] = device_id
+    esp_water_state["cam_station_id"] = cam_station_id
+    esp_water_state["cam_sensor_index"] = cam_sensor_index
+    esp_water_state["stations"] = evaluated
+    esp_water_state["cam_sensor"] = cam_sensor_eval
+    esp_water_state["last_update_epoch"] = time.time()
+    esp_water_state["updated_at"] = _vn_now_str()
+
+    snapshot = get_esp_water_levels_payload()
+    await broadcast_ws({
+        "type": "ESP_WATER_LEVELS_UPDATED",
+        "data": snapshot,
+    })
+    return {"status": "SUCCESS", **snapshot}
 
 
 @app.post("/api/config/water-zone")
@@ -607,6 +833,7 @@ def api_bootstrap():
         "hydrology_snapshot": snap,
         "hydrology_history_24h": hist,
         "community_reports": comm,
+        "esp_water_levels": get_esp_water_levels_payload(),
         "collected_at": collected_data_cache.get("collected_at") or _vn_now_str(),
     }
 
@@ -673,6 +900,7 @@ async def websocket_alerts(websocket: WebSocket):
         "raspi_tunnel_url": edge_station_state.get("tunnel_url", ""),
         "threat_level": current_threat_level,
         "water_zone": water_zone_points,
+        "esp_water_levels": get_esp_water_levels_payload(),
         "timestamp": _vn_now_str(),
     }))
     try:
