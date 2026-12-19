@@ -405,7 +405,7 @@ async def broadcast_ws(payload: Dict[str, Any]) -> None:
 
 
 @app.get("/")
-def root():
+async def root():
     return {
         "service": "Hydro & CamIP RasPi Cloud Registry API",
         "mode": "RASPI_CLOUD_HYBRID" if _is_edge_online() else "CLOUD_SIMULATION",
@@ -417,7 +417,7 @@ def root():
 
 
 @app.get("/health")
-def health_check():
+async def health_check():
     return {
         "ok": True,
         "raspi_online": _is_edge_online(),
@@ -848,6 +848,8 @@ def _collect_all_data_sync() -> None:
 
 
 async def _background_collector_loop() -> None:
+    # Nhường 8 giây đầu cho Uvicorn mở cổng và qua bước port-scan/healthcheck của Render
+    await asyncio.sleep(8)
     while True:
         await asyncio.to_thread(_collect_all_data_sync)
         await asyncio.sleep(COLLECT_INTERVAL_SECONDS)
