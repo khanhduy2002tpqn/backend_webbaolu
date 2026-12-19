@@ -604,16 +604,40 @@ def api_get_esp_water_levels():
     return get_esp_water_levels_payload()
 
 
+def _persist_esp_readings_sync(stations: List[Dict[str, Any]], ts_str: str, device_id: str, clear_first: bool = False) -> None:
+    try:
+        db = hydrology_service._hydro_db
+        if clear_first:
+            db.clear_esp_water_history()
+        db.save_esp_water_readings(stations, ts_str, device_id=device_id)
+    except Exception as exc:
+        print(f"[ESP-DB] Lỗi lưu lịch sử ESP32 vào DB: {exc}")
+
+
 @app.get("/api/esp/water-levels/history")
-def api_get_esp_water_levels_history(station_id: Optional[str] = None):
-    if station_id:
-        return {
-            "station_id": station_id,
-            "series": {station_id: list(esp_water_history.get(station_id, []))},
-            "thresholds": dict(ESP_WATER_THRESHOLDS),
-        }
+def api_get_esp_water_levels_history(station_id: Optional[str] = None, limit: int = 180):
+    all_ids = [m["id"] for m in ESP_DEFAULT_STATIONS]
+    target_ids = [station_id] if station_id else all_ids
+    db_backend = "memory"
+    series: Dict[str, List[Dict[str, Any]]] = {}
+    try:
+        db = hydrology_service._hydro_db
+        db_backend = db.backend_name
+        db_series = db.get_esp_water_history(target_ids, limit=limit)
+        for sid in target_ids:
+            rows = db_series.get(sid) or []
+            if rows:
+                series[sid] = rows
+            else:
+                series[sid] = list(esp_water_history.get(sid, []))
+    except Exception as exc:
+        print(f"[ESP-DB] Lỗi đọc lịch sử ESP32 từ DB: {exc}")
+        series = {sid: list(esp_water_history.get(sid, [])) for sid in target_ids}
+
     return {
-        "series": {k: list(v) for k, v in esp_water_history.items()},
+        "station_id": station_id,
+        "db_backend": db_backend,
+        "series": series,
         "thresholds": dict(ESP_WATER_THRESHOLDS),
     }
 
@@ -663,10 +687,20 @@ async def api_post_esp_water_levels(payload: Dict[str, Any]):
     esp_water_state["cam_sensor"] = cam_sensor_eval
     esp_water_state["last_update_epoch"] = time.time()
     esp_water_state["updated_at"] = _vn_now_str()
-    if payload.get("clear_history"):
+    clear_flag = bool(payload.get("clear_history"))
+    if clear_flag:
         for k in list(esp_water_history.keys()):
             esp_water_history[k].clear()
     _append_esp_history(evaluated, esp_water_state["updated_at"])
+    asyncio.create_task(
+        asyncio.to_thread(
+            _persist_esp_readings_sync,
+            list(evaluated),
+            esp_water_state["updated_at"],
+            device_id,
+            clear_flag,
+        )
+    )
 
     snapshot = get_esp_water_levels_payload()
     await broadcast_ws({

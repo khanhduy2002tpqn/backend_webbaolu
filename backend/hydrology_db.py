@@ -115,6 +115,27 @@ class HydrologyDatabase:
                                 ON hydrology_observations (station_key, observed_epoch DESC);
                                 """
                             )
+                            cur.execute(
+                                """
+                                CREATE TABLE IF NOT EXISTS esp_water_observations (
+                                    station_id TEXT NOT NULL,
+                                    observed_ms BIGINT NOT NULL,
+                                    observed_at TEXT NOT NULL,
+                                    adc INTEGER NOT NULL DEFAULT 0,
+                                    percent DOUBLE PRECISION NOT NULL DEFAULT 0,
+                                    water_cm DOUBLE PRECISION NOT NULL DEFAULT 0,
+                                    alert_level TEXT NOT NULL DEFAULT 'AN_TOAN',
+                                    device_id TEXT NOT NULL DEFAULT 'esp32-saban-01',
+                                    PRIMARY KEY (station_id, observed_ms)
+                                );
+                                """
+                            )
+                            cur.execute(
+                                """
+                                CREATE INDEX IF NOT EXISTS idx_esp_water_station_ms
+                                ON esp_water_observations (station_id, observed_ms DESC);
+                                """
+                            )
                         conn.commit()
                     finally:
                         conn.close()
@@ -144,6 +165,27 @@ class HydrologyDatabase:
                     """
                     CREATE INDEX IF NOT EXISTS idx_hydro_obs_key_epoch
                     ON hydrology_observations (station_key, observed_epoch DESC);
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS esp_water_observations (
+                        station_id TEXT NOT NULL,
+                        observed_ms INTEGER NOT NULL,
+                        observed_at TEXT NOT NULL,
+                        adc INTEGER NOT NULL DEFAULT 0,
+                        percent REAL NOT NULL DEFAULT 0,
+                        water_cm REAL NOT NULL DEFAULT 0,
+                        alert_level TEXT NOT NULL DEFAULT 'AN_TOAN',
+                        device_id TEXT NOT NULL DEFAULT 'esp32-saban-01',
+                        PRIMARY KEY (station_id, observed_ms)
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_esp_water_station_ms
+                    ON esp_water_observations (station_id, observed_ms DESC);
                     """
                 )
                 conn.commit()
@@ -375,6 +417,168 @@ class HydrologyDatabase:
                     "DELETE FROM hydrology_observations WHERE observed_epoch < ?",
                     (cutoff_epoch,),
                 )
+                conn.commit()
+                return int(cur.rowcount or 0)
+            finally:
+                conn.close()
+
+    # ======================================================================
+    # ESP32 4-STATION SA BÀN WATER LEVEL PERSISTENCE (PostgreSQL + SQLite)
+    # ======================================================================
+    def save_esp_water_readings(
+        self,
+        stations: List[Dict[str, Any]],
+        observed_at: str,
+        device_id: str = "esp32-saban-01",
+    ) -> int:
+        if not stations:
+            return 0
+        obs_ms = int(datetime.now(VN_TZ).timestamp() * 1000)
+        rows = []
+        for idx, st in enumerate(stations):
+            sid = str(st.get("id") or "").strip()
+            if not sid:
+                continue
+            rows.append((
+                sid,
+                obs_ms + idx,
+                str(observed_at),
+                int(st.get("adc") or 0),
+                float(st.get("percent") or 0.0),
+                float(st.get("water_cm") or 0.0),
+                str(st.get("alert_level") or "AN_TOAN"),
+                str(device_id or "esp32-saban-01"),
+            ))
+        if not rows:
+            return 0
+
+        with self._lock:
+            if self._backend == "postgres":
+                conn = self._connect_pg()
+                try:
+                    with conn.cursor() as cur:
+                        cur.executemany(
+                            """
+                            INSERT INTO esp_water_observations
+                                (station_id, observed_ms, observed_at, adc, percent, water_cm, alert_level, device_id)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            ON CONFLICT (station_id, observed_ms) DO UPDATE SET
+                                observed_at = EXCLUDED.observed_at,
+                                adc = EXCLUDED.adc,
+                                percent = EXCLUDED.percent,
+                                water_cm = EXCLUDED.water_cm,
+                                alert_level = EXCLUDED.alert_level,
+                                device_id = EXCLUDED.device_id
+                            """,
+                            rows,
+                        )
+                    conn.commit()
+                    return len(rows)
+                finally:
+                    conn.close()
+
+            conn = self._connect_sqlite()
+            try:
+                conn.executemany(
+                    """
+                    INSERT OR REPLACE INTO esp_water_observations
+                        (station_id, observed_ms, observed_at, adc, percent, water_cm, alert_level, device_id)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    rows,
+                )
+                conn.commit()
+                return len(rows)
+            finally:
+                conn.close()
+
+    def get_esp_water_history(
+        self,
+        station_ids: List[str],
+        limit: int = 180,
+    ) -> Dict[str, List[Dict[str, Any]]]:
+        lim = max(10, min(1000, int(limit)))
+        out: Dict[str, List[Dict[str, Any]]] = {sid: [] for sid in station_ids}
+        with self._lock:
+            if self._backend == "postgres":
+                conn = self._connect_pg()
+                try:
+                    with conn.cursor() as cur:
+                        for sid in station_ids:
+                            cur.execute(
+                                """
+                                SELECT observed_at, observed_ms, adc, percent, water_cm, alert_level
+                                FROM esp_water_observations
+                                WHERE station_id = %s
+                                ORDER BY observed_ms DESC
+                                LIMIT %s
+                                """,
+                                (sid, lim),
+                            )
+                            fetched = list(reversed(cur.fetchall()))
+                            out[sid] = [
+                                {
+                                    "t": str(r[0])[11:19] if len(str(r[0])) >= 19 else str(r[0]),
+                                    "ts": str(r[0]),
+                                    "epoch": round(float(r[1]) / 1000.0, 2),
+                                    "adc": int(r[2] or 0),
+                                    "percent": round(float(r[3] or 0.0), 1),
+                                    "water_cm": round(float(r[4] or 0.0), 2),
+                                    "alert_level": str(r[5] or "AN_TOAN"),
+                                }
+                                for r in fetched
+                            ]
+                    return out
+                finally:
+                    conn.close()
+
+            conn = self._connect_sqlite()
+            try:
+                cur = conn.cursor()
+                for sid in station_ids:
+                    cur.execute(
+                        """
+                        SELECT observed_at, observed_ms, adc, percent, water_cm, alert_level
+                        FROM esp_water_observations
+                        WHERE station_id = ?
+                        ORDER BY observed_ms DESC
+                        LIMIT ?
+                        """,
+                        (sid, lim),
+                    )
+                    fetched = list(reversed(cur.fetchall()))
+                    out[sid] = [
+                        {
+                            "t": str(r[0])[11:19] if len(str(r[0])) >= 19 else str(r[0]),
+                            "ts": str(r[0]),
+                            "epoch": round(float(r[1]) / 1000.0, 2),
+                            "adc": int(r[2] or 0),
+                            "percent": round(float(r[3] or 0.0), 1),
+                            "water_cm": round(float(r[4] or 0.0), 2),
+                            "alert_level": str(r[5] or "AN_TOAN"),
+                        }
+                        for r in fetched
+                    ]
+                return out
+            finally:
+                conn.close()
+
+    def clear_esp_water_history(self) -> int:
+        with self._lock:
+            if self._backend == "postgres":
+                conn = self._connect_pg()
+                try:
+                    with conn.cursor() as cur:
+                        cur.execute("DELETE FROM esp_water_observations")
+                        deleted = cur.rowcount or 0
+                    conn.commit()
+                    return int(deleted)
+                finally:
+                    conn.close()
+
+            conn = self._connect_sqlite()
+            try:
+                cur = conn.execute("DELETE FROM esp_water_observations")
                 conn.commit()
                 return int(cur.rowcount or 0)
             finally:
