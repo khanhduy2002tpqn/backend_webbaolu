@@ -332,6 +332,32 @@ esp_water_state: Dict[str, Any] = {
     "updated_at": "",
 }
 
+ESP_HISTORY_MAX_POINTS = 180
+esp_water_history: Dict[str, List[Dict[str, Any]]] = {
+    m["id"]: [] for m in ESP_DEFAULT_STATIONS
+}
+
+
+def _append_esp_history(stations: List[Dict[str, Any]], ts_str: str) -> None:
+    short_t = ts_str[11:19] if len(ts_str) >= 19 else ts_str
+    ep = round(time.time(), 2)
+    for st in stations:
+        sid = str(st.get("id") or "")
+        if not sid:
+            continue
+        buf = esp_water_history.setdefault(sid, [])
+        buf.append({
+            "t": short_t,
+            "ts": ts_str,
+            "epoch": ep,
+            "water_cm": st.get("water_cm", 0.0),
+            "percent": st.get("percent", 0.0),
+            "adc": st.get("adc", 0),
+            "alert_level": st.get("alert_level", "AN_TOAN"),
+        })
+        if len(buf) > ESP_HISTORY_MAX_POINTS:
+            del buf[:-ESP_HISTORY_MAX_POINTS]
+
 
 def get_esp_water_levels_payload() -> Dict[str, Any]:
     last_ep = float(esp_water_state.get("last_update_epoch", 0.0))
@@ -578,6 +604,20 @@ def api_get_esp_water_levels():
     return get_esp_water_levels_payload()
 
 
+@app.get("/api/esp/water-levels/history")
+def api_get_esp_water_levels_history(station_id: Optional[str] = None):
+    if station_id:
+        return {
+            "station_id": station_id,
+            "series": {station_id: list(esp_water_history.get(station_id, []))},
+            "thresholds": dict(ESP_WATER_THRESHOLDS),
+        }
+    return {
+        "series": {k: list(v) for k, v in esp_water_history.items()},
+        "thresholds": dict(ESP_WATER_THRESHOLDS),
+    }
+
+
 @app.post("/api/esp/water-levels")
 async def api_post_esp_water_levels(payload: Dict[str, Any]):
     """Nhận dữ liệu 4 panel cảm biến mực nước từ 1 mạch ESP32 và cập nhật tức thì lên Web."""
@@ -623,6 +663,10 @@ async def api_post_esp_water_levels(payload: Dict[str, Any]):
     esp_water_state["cam_sensor"] = cam_sensor_eval
     esp_water_state["last_update_epoch"] = time.time()
     esp_water_state["updated_at"] = _vn_now_str()
+    if payload.get("clear_history"):
+        for k in list(esp_water_history.keys()):
+            esp_water_history[k].clear()
+    _append_esp_history(evaluated, esp_water_state["updated_at"])
 
     snapshot = get_esp_water_levels_payload()
     await broadcast_ws({

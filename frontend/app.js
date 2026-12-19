@@ -177,6 +177,16 @@
     activeCamTab: 'live',
     activeCamStation: CAMIP_CAMERAS[0],
     espWaterData: null,
+    espHistoryById: {
+      'saban-tram-1': [],
+      'saban-tram-2': [],
+      'saban-tram-3': [],
+      'saban-tram-4': [],
+    },
+    espLastRecordedTs: '',
+    espChartOpen: false,
+    espChartTargetId: 'saban-tram-1',
+    espChartInstance: null,
     camServerOnline: false,
     camStatus: null,
     waterZone: [],
@@ -3304,7 +3314,7 @@
           const pct = Math.max(0, Math.min(100, Number(st.percent || 0)));
           const cmTxt = formatViDecimal(st.water_cm, 2);
           const isCamAttached = Number(st.index) === camIdx;
-          return `<div class="esp-station-tile ${ui.tileCls}">
+          return `<div class="esp-station-tile clickable ${ui.tileCls}" data-espid="${escapeHtml(st.id || `saban-tram-${st.index}`)}" role="button" tabindex="0" title="Nhấn để xem biểu đồ biến thiên mực nước">
             <div class="esp-st-top">
               <div>
                 <div class="esp-st-name">${escapeHtml(st.name || `Trạm ${st.index}`)}</div>
@@ -3323,12 +3333,34 @@
               <span class="esp-tick bd3" style="left:75%" title="BĐ3"></span>
             </div>
             <div class="esp-st-foot mono">
-              <span>${escapeHtml(st.pin_hint || `Sensor ${st.index}`)}</span>
               <span>${st.is_bd3 ? 'Ngập mức BĐ3' : 'Không báo BĐ3'}</span>
+              <span class="esp-chart-link">Xem biểu đồ</span>
             </div>
           </div>`;
         })
         .join('');
+    }
+
+    // Ghi nhận điểm dữ liệu mới vào bộ đệm lịch sử cho biểu đồ biến thiên
+    const tsKey = data.updated_at || new Date().toTimeString().slice(0, 8);
+    if (stations.length > 0 && tsKey !== state.espLastRecordedTs) {
+      state.espLastRecordedTs = tsKey;
+      const shortT = tsKey.length >= 19 ? tsKey.slice(11, 19) : tsKey;
+      stations.forEach((st) => {
+        const sid = st.id || `saban-tram-${st.index}`;
+        if (!state.espHistoryById[sid]) state.espHistoryById[sid] = [];
+        state.espHistoryById[sid].push({
+          t: shortT,
+          ts: tsKey,
+          water_cm: Number(st.water_cm || 0),
+          percent: Number(st.percent || 0),
+          adc: Number(st.adc || 0),
+          alert_level: st.alert_level || 'AN_TOAN',
+        });
+        if (state.espHistoryById[sid].length > 180) {
+          state.espHistoryById[sid].shift();
+        }
+      });
     }
 
     // Update attached water-level sensor in CamIP Station (Modal + Map + KPI)
@@ -3343,7 +3375,8 @@
         $('camipModalWaterBadge').textContent = `${ccm} cm • ${camSensor.alert_label || cui.label}`;
       }
       if ($('camEspWaterCard')) {
-        $('camEspWaterCard').className = `cam-esp-water-card ${cui.tileCls}`;
+        $('camEspWaterCard').className = `cam-esp-water-card clickable ${cui.tileCls}`;
+        $('camEspWaterCard').title = 'Nhấn để xem biểu đồ biến thiên mực nước';
       }
       if ($('camEspSensorName')) {
         $('camEspSensorName').textContent = camSensor.name || 'Cảm biến mực nước — Trạm CamIP';
@@ -3369,6 +3402,254 @@
           : Boolean(state.camStatus?.is_camera_connected ?? state.camStatus?.camera_connected);
       updateCamStationMarkerStatus(camConnected);
     }
+
+    if (state.espChartOpen) {
+      renderEspLiveChart();
+    }
+  }
+
+  const ESP_STATION_COLORS = {
+    'saban-tram-1': '#0284C7',
+    'saban-tram-2': '#059669',
+    'saban-tram-3': '#D97706',
+    'saban-tram-4': '#DC2626',
+  };
+
+  async function syncEspHistoryFromServer() {
+    try {
+      const resp = await camFetchJson('/api/esp/water-levels/history');
+      if (resp?.series && typeof resp.series === 'object') {
+        Object.entries(resp.series).forEach(([sid, rows]) => {
+          if (Array.isArray(rows) && rows.length > 0) {
+            state.espHistoryById[sid] = rows.slice(-180);
+          }
+        });
+      }
+    } catch (_) {
+      // Fallback to client-side buffer
+    }
+  }
+
+  async function openEspChartModal(targetId = 'saban-tram-1') {
+    const modal = $('espChartModal');
+    if (!modal) return;
+    state.espChartTargetId = targetId || 'saban-tram-1';
+    state.espChartOpen = true;
+    modal.classList.remove('hidden');
+
+    $$('.esp-chart-tab', $('espChartTabs')).forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.espid === state.espChartTargetId);
+    });
+
+    renderEspLiveChart();
+    await syncEspHistoryFromServer();
+    if (state.espChartOpen) {
+      renderEspLiveChart();
+    }
+  }
+
+  function closeEspChartModal() {
+    state.espChartOpen = false;
+    $('espChartModal')?.classList.add('hidden');
+  }
+
+  function renderEspLiveChart() {
+    const canvas = $('espLiveChartCanvas');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    const targetId = state.espChartTargetId || 'saban-tram-1';
+    const stations = Array.isArray(state.espWaterData?.stations) ? state.espWaterData.stations : [];
+    const isAll = targetId === 'all';
+
+    if (isAll) {
+      const bd3Count = stations.filter((s) => s.is_bd3).length;
+      if ($('espChartTitle')) $('espChartTitle').textContent = 'Biểu đồ biến thiên mực nước — Cả 4 trạm Sa bàn';
+      if ($('espChartBadge')) {
+        $('espChartBadge').className = `water-tag ${bd3Count > 0 ? 'bd3' : 'safe'}`;
+        $('espChartBadge').textContent = `${bd3Count}/4 trạm BĐ3`;
+      }
+      const maxSt = stations.reduce((acc, s) => (Number(s.water_cm || 0) > Number(acc?.water_cm || -1) ? s : acc), stations[0]);
+      if ($('espStatCm')) $('espStatCm').textContent = `${formatViDecimal(maxSt?.water_cm || 0, 2)} cm (Max)`;
+      if ($('espStatPct')) $('espStatPct').textContent = `${Math.round(Number(maxSt?.percent || 0))}%`;
+      if ($('espStatAdc')) $('espStatAdc').textContent = String(Number(maxSt?.adc || 0));
+      const basePts = state.espHistoryById['saban-tram-1'] || [];
+      if ($('espStatPoints')) $('espStatPoints').textContent = String(basePts.length);
+    } else {
+      const st = stations.find((s) => s.id === targetId) || stations[0] || { id: targetId, name: targetId, water_cm: 0, percent: 0, adc: 0, alert_level: 'AN_TOAN', alert_label: 'An toàn' };
+      const ui = espLevelClasses(st.alert_level);
+      const pts = state.espHistoryById[targetId] || [];
+      if ($('espChartTitle')) $('espChartTitle').textContent = `Biểu đồ biến thiên mực nước — ${st.name || targetId}`;
+      if ($('espChartBadge')) {
+        $('espChartBadge').className = `water-tag ${ui.tagCls}`;
+        $('espChartBadge').textContent = st.alert_label || ui.label;
+      }
+      if ($('espStatCm')) $('espStatCm').textContent = `${formatViDecimal(st.water_cm, 2)} cm`;
+      if ($('espStatPct')) $('espStatPct').textContent = `${Math.round(Number(st.percent || 0))}%`;
+      if ($('espStatAdc')) $('espStatAdc').textContent = String(Number(st.adc || 0));
+      if ($('espStatPoints')) $('espStatPoints').textContent = String(pts.length);
+    }
+
+    const baseSeries = isAll
+      ? (state.espHistoryById['saban-tram-1'] || [])
+      : (state.espHistoryById[targetId] || []);
+    const labels = baseSeries.length > 0 ? baseSeries.map((p) => p.t) : ['Hiện tại'];
+    const pointCount = labels.length;
+
+    const datasets = [];
+    if (isAll) {
+      const ids = ['saban-tram-1', 'saban-tram-2', 'saban-tram-3', 'saban-tram-4'];
+      const shortNames = ['Trạm 1', 'Trạm 2', 'Trạm 3', 'Trạm 4 (Cam)'];
+      ids.forEach((sid, idx) => {
+        const pts = state.espHistoryById[sid] || [];
+        const vals = pts.length > 0 ? pts.map((p) => Number(p.water_cm || 0)) : [Number(stations[idx]?.water_cm || 0)];
+        datasets.push({
+          label: shortNames[idx],
+          data: vals,
+          borderColor: ESP_STATION_COLORS[sid],
+          backgroundColor: 'transparent',
+          borderWidth: 2.2,
+          tension: 0.25,
+          pointRadius: pointCount <= 20 ? 3 : 1.5,
+        });
+      });
+    } else {
+      const st = stations.find((s) => s.id === targetId);
+      const vals = baseSeries.length > 0 ? baseSeries.map((p) => Number(p.water_cm || 0)) : [Number(st?.water_cm || 0)];
+      const lineColor = ESP_STATION_COLORS[targetId] || '#0284C7';
+      datasets.push({
+        label: st?.name || targetId,
+        data: vals,
+        borderColor: lineColor,
+        backgroundColor: `${lineColor}22`,
+        fill: true,
+        borderWidth: 2.6,
+        tension: 0.25,
+        pointRadius: pointCount <= 25 ? 3.2 : 1.8,
+      });
+    }
+
+    // Các đường ngưỡng tham chiếu BĐ1 (1,0 cm), BĐ2 (2,0 cm), BĐ3 (3,0 cm)
+    datasets.push(
+      {
+        label: 'Ngưỡng BĐ3 (3,0 cm)',
+        data: Array(pointCount).fill(3.0),
+        borderColor: '#DC2626',
+        borderDash: [6, 4],
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: false,
+      },
+      {
+        label: 'Ngưỡng BĐ2 (2,0 cm)',
+        data: Array(pointCount).fill(2.0),
+        borderColor: '#F97316',
+        borderDash: [5, 5],
+        borderWidth: 1.2,
+        pointRadius: 0,
+        fill: false,
+      },
+      {
+        label: 'Ngưỡng BĐ1 (1,0 cm)',
+        data: Array(pointCount).fill(1.0),
+        borderColor: '#D97706',
+        borderDash: [4, 5],
+        borderWidth: 1.2,
+        pointRadius: 0,
+        fill: false,
+      }
+    );
+
+    if (state.espChartInstance) {
+      state.espChartInstance.data.labels = labels;
+      state.espChartInstance.data.datasets = datasets;
+      state.espChartInstance.update('none');
+      return;
+    }
+
+    state.espChartInstance = new Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#334155', boxWidth: 12, font: { size: 11 } },
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.parsed.y).toFixed(2).replace('.', ',')} cm`,
+            },
+          },
+        },
+        scales: {
+          x: {
+            ticks: { color: '#64748B', maxTicksLimit: 10, font: { size: 11 } },
+            grid: { color: '#E2E8F0' },
+          },
+          y: {
+            min: 0,
+            max: 4.2,
+            title: { display: true, text: 'Mực nước (cm)', color: '#475569', font: { size: 11, weight: '600' } },
+            ticks: {
+              color: '#475569',
+              stepSize: 0.5,
+              callback: (v) => `${Number(v).toFixed(1).replace('.', ',')} cm`,
+            },
+            grid: { color: '#E2E8F0' },
+          },
+        },
+      },
+    });
+  }
+
+  function bindEspChartEvents() {
+    $('espStationGrid')?.addEventListener('click', (e) => {
+      const tile = e.target.closest('.esp-station-tile[data-espid]');
+      if (!tile) return;
+      openEspChartModal(tile.dataset.espid);
+    });
+    $('camEspWaterCard')?.addEventListener('click', () => {
+      const camIdx = Number(state.espWaterData?.cam_sensor_index || 4);
+      openEspChartModal(`saban-tram-${camIdx}`);
+    });
+    $('btnCloseEspChartModal')?.addEventListener('click', closeEspChartModal);
+    $('espChartModal')?.addEventListener('click', (e) => {
+      if (e.target === $('espChartModal')) closeEspChartModal();
+    });
+    $('espChartTabs')?.addEventListener('click', (e) => {
+      const tab = e.target.closest('.esp-chart-tab[data-espid]');
+      if (!tab) return;
+      state.espChartTargetId = tab.dataset.espid;
+      $$('.esp-chart-tab', $('espChartTabs')).forEach((b) => b.classList.toggle('active', b === tab));
+      renderEspLiveChart();
+    });
+    $('btnEspChartClear')?.addEventListener('click', async () => {
+      Object.keys(state.espHistoryById).forEach((k) => {
+        state.espHistoryById[k] = [];
+      });
+      state.espLastRecordedTs = '';
+      try {
+        const curAdcs = (state.espWaterData?.stations || []).map((s) => Number(s.adc || 0));
+        await camFetchJson('/api/esp/water-levels', {
+          method: 'POST',
+          body: JSON.stringify({
+            device_id: state.espWaterData?.device_id || 'esp32-saban-01',
+            cam_sensor_index: state.espWaterData?.cam_sensor_index || 4,
+            sensors: curAdcs.length === 4 ? curAdcs : [0, 0, 0, 0],
+            clear_history: true,
+          }),
+        });
+      } catch (_) {}
+      renderEspLiveChart();
+      showToast('Đã xóa lịch sử biểu đồ mực nước ESP32.', 'info');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.espChartOpen) closeEspChartModal();
+    });
   }
 
   async function pollEspWaterLevels() {
@@ -3406,6 +3687,7 @@
     startSystemClock();
     await autoDiscoverRasPiCloudTunnel();
     bindGlobalEvents();
+    bindEspChartEvents();
     $('btnResetEspStations')?.addEventListener('click', resetEspWaterLevels);
     initFloodMap();
     initChartSelector();

@@ -683,6 +683,58 @@
     </div>
   </div>
 
+  <!-- ESP32 SA BÀN WATER-LEVEL LIVE CHART MODAL -->
+  <div id="espChartModal" class="player-modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="player-dialog station-detail-dialog esp-chart-dialog">
+      <div class="player-head">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong id="espChartTitle" style="font-size:16px">Biểu đồ biến thiên mực nước — Trạm 1</strong>
+            <span id="espChartBadge" class="water-tag safe">An toàn</span>
+          </div>
+          <small id="espChartSubtitle" class="mono">Cập nhật trực tiếp từ ESP32 • Ngưỡng BĐ1: 1,0 cm • BĐ2: 2,0 cm • BĐ3: 3,0 cm</small>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" id="btnEspChartClear" class="btn-esp-reset">Xóa lịch sử</button>
+          <button type="button" id="btnCloseEspChartModal" class="win-close-btn" title="Đóng (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div class="esp-chart-tabs" id="espChartTabs">
+        <button type="button" class="esp-chart-tab active" data-espid="saban-tram-1">Trạm 1</button>
+        <button type="button" class="esp-chart-tab" data-espid="saban-tram-2">Trạm 2</button>
+        <button type="button" class="esp-chart-tab" data-espid="saban-tram-3">Trạm 3</button>
+        <button type="button" class="esp-chart-tab" data-espid="saban-tram-4">Trạm 4 (Cam)</button>
+        <button type="button" class="esp-chart-tab" data-espid="all">Cả 4 trạm</button>
+      </div>
+
+      <div class="esp-chart-stats mono" id="espChartStats">
+        <div class="esp-stat-box">
+          <span>Mực nước hiện tại</span>
+          <strong id="espStatCm">0,00 cm</strong>
+        </div>
+        <div class="esp-stat-box">
+          <span>Tỉ lệ ngập panel</span>
+          <strong id="espStatPct">0%</strong>
+        </div>
+        <div class="esp-stat-box">
+          <span>Giá trị ADC</span>
+          <strong id="espStatAdc">0</strong>
+        </div>
+        <div class="esp-stat-box">
+          <span>Số mẫu ghi nhận</span>
+          <strong id="espStatPoints">0</strong>
+        </div>
+      </div>
+
+      <div class="detail-chart-card">
+        <div class="detail-chart-stage" style="height:310px">
+          <canvas id="espLiveChartCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="./config.js"></script>
   <script src="./app.js"></script>
   <script>
