@@ -502,7 +502,7 @@
   function updateCamStationMarkerStatus(isOnline) {
     const camSensor = state.espWaterData?.cam_sensor || null;
     const sensorLine = camSensor
-      ? `<br/>💧 Mực nước ESP32: <strong>${Number(camSensor.water_cm || 0).toFixed(2).replace('.', ',')} cm (${Math.round(Number(camSensor.percent || 0))}%)</strong> — <strong>${escapeHtml(camSensor.alert_label || 'An toàn')}</strong>`
+      ? `<br/>Mực nước ESP32: <strong>${Number(camSensor.water_cm || 0).toFixed(2).replace('.', ',')} cm (${Math.round(Number(camSensor.percent || 0))}%)</strong> — <strong>${escapeHtml(camSensor.alert_label || 'An toàn')}</strong>`
       : '';
     state.camMarkerById.forEach(({ marker, cam }) => {
       if (!cam.hasLiveCam) return;
@@ -3308,7 +3308,7 @@
             <div class="esp-st-top">
               <div>
                 <div class="esp-st-name">${escapeHtml(st.name || `Trạm ${st.index}`)}</div>
-                <div class="esp-st-zone">${escapeHtml(st.zone || '')}${isCamAttached ? ' • 🎥 Gắn Cam' : ''}</div>
+                <div class="esp-st-zone">${escapeHtml(st.zone || '')}${isCamAttached ? ' • Gắn Cam' : ''}</div>
               </div>
               <span class="water-tag ${ui.tagCls}">${escapeHtml(st.alert_label || ui.label)}</span>
             </div>
@@ -3324,7 +3324,7 @@
             </div>
             <div class="esp-st-foot mono">
               <span>${escapeHtml(st.pin_hint || `Sensor ${st.index}`)}</span>
-              <span>${st.is_bd3 ? '⚠️ Ngập mức BĐ3' : 'Không báo BĐ3'}</span>
+              <span>${st.is_bd3 ? 'Ngập mức BĐ3' : 'Không báo BĐ3'}</span>
             </div>
           </div>`;
         })
@@ -3340,7 +3340,7 @@
 
       if ($('camipModalWaterBadge')) {
         $('camipModalWaterBadge').className = `water-tag ${cui.tagCls}`;
-        $('camipModalWaterBadge').textContent = `💧 ${ccm} cm • ${camSensor.alert_label || cui.label}`;
+        $('camipModalWaterBadge').textContent = `${ccm} cm • ${camSensor.alert_label || cui.label}`;
       }
       if ($('camEspWaterCard')) {
         $('camEspWaterCard').className = `cam-esp-water-card ${cui.tileCls}`;
@@ -3360,7 +3360,7 @@
         $('camEspUpdatedAt').textContent = data.updated_at ? String(data.updated_at).slice(11, 19) : '--:--:--';
       }
       if ($('kpiCamVideos') && espOnline) {
-        $('kpiCamVideos').textContent = `💧 ${ccm} cm (${camSensor.alert_label || cui.label}) • Mở Cam →`;
+        $('kpiCamVideos').textContent = `${ccm} cm (${camSensor.alert_label || cui.label}) • Mở Cam`;
       }
 
       const camConnected =
