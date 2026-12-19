@@ -1,9 +1,10 @@
 /**
- * CẤU HÌNH 1 ĐẦU MỐI DUY NHẤT: RENDER CLOUD BACKEND
- * - Tất cả cảnh báo (từ RasPi 4G/Wi-Fi trực tiếp hoặc dự phòng qua LoRa -> ESP32-S3) đều đẩy về Render.
- * - Web Vercel chỉ cần kết nối 1 WebSocket & API duy nhất tới API_BASE_URL.
+ * CẤU HÌNH 1 ĐẦU MỐI DUY NHẤT: DOMAIN CHÍNH https://hethongcanhbaongap.cam
+ * - Toàn bộ REST API (/api/*) đi trực tiếp qua https://hethongcanhbaongap.cam (Vercel rewrite -> Render Backend).
+ * - WebSocket (/ws/alerts) giữ kết nối trực tiếp tới WS_BASE_URL để nhận cảnh báo realtime ổn định.
  */
 window.CAMIP_CLOUD_CONFIG = {
-  API_BASE_URL: "https://backend-webbaolu.onrender.com",
+  API_BASE_URL: "https://hethongcanhbaongap.cam",
+  WS_BASE_URL: "https://backend-webbaolu.onrender.com",
   RASPI_TUNNEL_URL: ""
 };

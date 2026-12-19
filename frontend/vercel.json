@@ -3,8 +3,9 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
+    { "source": "/api/:path*", "destination": "https://backend-webbaolu.onrender.com/api/:path*" },
+    { "source": "/health", "destination": "https://backend-webbaolu.onrender.com/health" },
     { "source": "/lora-alerts", "destination": "/lora-alerts.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
-

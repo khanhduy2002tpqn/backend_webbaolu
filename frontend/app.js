@@ -245,7 +245,10 @@
   }
 
   function camWsUrl() {
-    const base = camApiBase() || window.location.origin;
+    const base =
+      String(window.CAMIP_CLOUD_CONFIG?.WS_BASE_URL || '').trim().replace(/\/+$/, '') ||
+      camApiBase() ||
+      window.location.origin;
     const wsBase = base.replace(/^http/i, 'ws');
     return `${wsBase}/ws/alerts`;
   }
@@ -3259,7 +3262,7 @@
 
     // Quy 1 đầu mối duy nhất về Render Cloud Backend (nhận cả 4G trực tiếp lẫn dự phòng LoRa -> ESP32-S3)
     const cloudBase = (
-      window.CAMIP_CLOUD_CONFIG?.API_BASE_URL || 'https://backend-webbaolu.onrender.com'
+      window.CAMIP_CLOUD_CONFIG?.API_BASE_URL || 'https://hethongcanhbaongap.cam'
     )
       .trim()
       .replace(/\/+$/, '');
