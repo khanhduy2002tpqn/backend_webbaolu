@@ -211,13 +211,15 @@
             <div class="esp-saban-head">
               <div class="esp-saban-title-group">
                 <h2>💧 4 Trạm đo Sa bàn (Panel cảm biến mực nước ESP32)</h2>
-                <span id="espConnPill" class="conn-pill offline">CHỜ ESP32</span>
                 <span id="espBd3Summary" class="water-tag safe">0/4 trạm BĐ3</span>
               </div>
-              <div class="esp-saban-meta mono">
-                <span id="espDeviceLabel">ESP32: esp32-saban-01</span>
-                <span>•</span>
-                <span id="espUpdatedAt">Chưa có dữ liệu POST</span>
+              <div class="esp-saban-actions">
+                <div class="esp-saban-meta mono">
+                  <span id="espDeviceLabel">ESP32: esp32-saban-01</span>
+                  <span>•</span>
+                  <span id="espUpdatedAt">Chưa có dữ liệu</span>
+                </div>
+                <button type="button" id="btnResetEspStations" class="btn-esp-reset" title="Đưa 4 trạm đo về mức 0,00 cm (An toàn)">↺ Cài lại</button>
               </div>
             </div>
             <div id="espStationGrid" class="esp-station-grid"></div>
@@ -445,7 +447,7 @@
                 <div class="cam-esp-metrics">
                   <div class="cam-esp-val mono"><span id="camEspWaterCm">0,00</span> <small>cm</small></div>
                   <div class="cam-esp-sub mono">
-                    <span id="camEspPercent">0%</span> • <span id="camEspAdc">ADC 0</span> • <span id="camEspConnState">Chờ ESP32</span>
+                    <span id="camEspPercent">0%</span> • <span id="camEspAdc">ADC 0</span>
                   </div>
                 </div>
                 <div class="esp-bar-track">

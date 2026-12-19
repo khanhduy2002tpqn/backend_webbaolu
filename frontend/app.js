@@ -501,9 +501,8 @@
 
   function updateCamStationMarkerStatus(isOnline) {
     const camSensor = state.espWaterData?.cam_sensor || null;
-    const espOnline = Boolean(state.espWaterData?.esp_online);
     const sensorLine = camSensor
-      ? `<br/>💧 Mực nước ESP32: <strong>${Number(camSensor.water_cm || 0).toFixed(2).replace('.', ',')} cm (${Math.round(Number(camSensor.percent || 0))}%)</strong> — <strong>${escapeHtml(camSensor.alert_label || 'An toàn')}</strong>${espOnline ? '' : ' (Chờ ESP32)'}`
+      ? `<br/>💧 Mực nước ESP32: <strong>${Number(camSensor.water_cm || 0).toFixed(2).replace('.', ',')} cm (${Math.round(Number(camSensor.percent || 0))}%)</strong> — <strong>${escapeHtml(camSensor.alert_label || 'An toàn')}</strong>`
       : '';
     state.camMarkerById.forEach(({ marker, cam }) => {
       if (!cam.hasLiveCam) return;
@@ -3286,10 +3285,6 @@
     const bd3Count = Number(data.bd3_count ?? stations.filter((s) => s.is_bd3).length);
     const camIdx = Number(data.cam_sensor_index || 4);
 
-    if ($('espConnPill')) {
-      $('espConnPill').className = `conn-pill ${espOnline ? 'online' : 'offline'}`;
-      $('espConnPill').textContent = espOnline ? 'ESP32 ONLINE' : 'CHỜ ESP32';
-    }
     if ($('espBd3Summary')) {
       $('espBd3Summary').className = `water-tag ${bd3Count > 0 ? 'bd3' : 'safe'}`;
       $('espBd3Summary').textContent = bd3Count > 0 ? `${bd3Count}/4 trạm BĐ3` : '0/4 trạm BĐ3';
@@ -3298,7 +3293,7 @@
       $('espDeviceLabel').textContent = `ESP32: ${data.device_id || 'esp32-saban-01'}`;
     }
     if ($('espUpdatedAt')) {
-      $('espUpdatedAt').textContent = data.updated_at ? `Cập nhật: ${data.updated_at}` : 'Chưa có dữ liệu POST';
+      $('espUpdatedAt').textContent = data.updated_at ? `Cập nhật: ${data.updated_at}` : 'Chưa có dữ liệu';
     }
 
     const grid = $('espStationGrid');
@@ -3360,9 +3355,6 @@
       if ($('camEspWaterCm')) $('camEspWaterCm').textContent = ccm;
       if ($('camEspPercent')) $('camEspPercent').textContent = `${Math.round(cpct)}%`;
       if ($('camEspAdc')) $('camEspAdc').textContent = `ADC ${Number(camSensor.adc || 0)}`;
-      if ($('camEspConnState')) {
-        $('camEspConnState').textContent = espOnline ? 'ESP32 Online' : 'Chờ ESP32';
-      }
       if ($('camEspBarFill')) $('camEspBarFill').style.width = `${cpct.toFixed(1)}%`;
       if ($('camEspUpdatedAt')) {
         $('camEspUpdatedAt').textContent = data.updated_at ? String(data.updated_at).slice(11, 19) : '--:--:--';
@@ -3388,10 +3380,33 @@
     }
   }
 
+  async function resetEspWaterLevels() {
+    const btn = $('btnResetEspStations');
+    if (btn) btn.disabled = true;
+    try {
+      const data = await camFetchJson('/api/esp/water-levels', {
+        method: 'POST',
+        body: JSON.stringify({
+          device_id: state.espWaterData?.device_id || 'esp32-saban-01',
+          cam_station_id: state.espWaterData?.cam_station_id || 'cam-dbt-dt609',
+          cam_sensor_index: state.espWaterData?.cam_sensor_index || 4,
+          sensors: [0, 0, 0, 0],
+        }),
+      });
+      applyEspWaterLevels(data);
+      showToast('Đã cài lại 4 trạm đo và cảm biến Trạm Cam về 0,00 cm (An toàn).', 'success');
+    } catch (err) {
+      showToast(`Không thể cài lại: ${err?.message || 'Lỗi kết nối'}`, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   async function bootstrap() {
     startSystemClock();
     await autoDiscoverRasPiCloudTunnel();
     bindGlobalEvents();
+    $('btnResetEspStations')?.addEventListener('click', resetEspWaterLevels);
     initFloodMap();
     initChartSelector();
     initZoneCanvasInteractions();

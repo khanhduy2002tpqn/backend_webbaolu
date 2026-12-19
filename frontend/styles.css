@@ -2616,11 +2616,14 @@ button, input, select, textarea {
 
 
 /* ==========================================================================
-   ESP32 4-STATION SA BÀN WATER LEVEL PANEL & CAMIP ATTACHED SENSOR
+   ESP32 4-STATION SA BÀN WATER LEVEL PANEL & CAMIP ATTACHED SENSOR (LIGHT UI)
    ========================================================================== */
 .esp-saban-card {
   margin-bottom: 14px;
   padding: 14px 16px;
+  background: var(--bg-card, #FFFFFF);
+  border: 1px solid var(--border, #E2E8F0);
+  box-shadow: var(--shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
 }
 
 .esp-saban-head {
@@ -2643,7 +2646,14 @@ button, input, select, textarea {
   margin: 0;
   font-size: 14.5px;
   font-weight: 700;
-  color: #f1f5f9;
+  color: var(--text-main, #0F172A);
+}
+
+.esp-saban-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .esp-saban-meta {
@@ -2651,7 +2661,33 @@ button, input, select, textarea {
   align-items: center;
   gap: 8px;
   font-size: 11.5px;
-  color: #94a3b8;
+  color: var(--text-dim, #64748B);
+}
+
+.btn-esp-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #0F172A;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-esp-reset:hover {
+  background: #E0F2FE;
+  border-color: #0284C7;
+  color: #0369A1;
+}
+
+.btn-esp-reset:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .esp-station-grid {
@@ -2673,34 +2709,35 @@ button, input, select, textarea {
 }
 
 .esp-station-tile {
-  background: rgba(15, 23, 42, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
   border-radius: 12px;
-  padding: 11px 12px;
+  padding: 12px 13px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .esp-station-tile.level-safe {
-  border-color: rgba(16, 185, 129, 0.28);
+  background: #F8FAFC;
+  border-color: #A7F3D0;
 }
 
 .esp-station-tile.level-bd1 {
-  border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.06);
+  background: #FFFBEB;
+  border-color: #F59E0B;
 }
 
 .esp-station-tile.level-bd2 {
-  border-color: rgba(249, 115, 22, 0.55);
-  background: rgba(249, 115, 22, 0.08);
+  background: #FFF7ED;
+  border-color: #F97316;
 }
 
 .esp-station-tile.level-bd3 {
-  border-color: rgba(239, 68, 68, 0.85);
-  background: rgba(239, 68, 68, 0.14);
-  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), 0 0 18px rgba(239, 68, 68, 0.22);
+  background: #FEF2F2;
+  border-color: #DC2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.14);
 }
 
 .esp-st-top {
@@ -2713,13 +2750,13 @@ button, input, select, textarea {
 .esp-st-name {
   font-size: 13px;
   font-weight: 700;
-  color: #f8fafc;
+  color: #0F172A;
   line-height: 1.25;
 }
 
 .esp-st-zone {
   font-size: 11px;
-  color: #94a3b8;
+  color: #475569;
   margin-top: 2px;
 }
 
@@ -2731,59 +2768,60 @@ button, input, select, textarea {
 }
 
 .esp-st-cm {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 800;
-  color: #38bdf8;
+  color: #0284C7;
 }
 
 .esp-station-tile.level-bd3 .esp-st-cm {
-  color: #fca5a5;
+  color: #B91C1C;
 }
 
 .esp-station-tile.level-bd2 .esp-st-cm {
-  color: #fdba74;
+  color: #C2410C;
 }
 
 .esp-station-tile.level-bd1 .esp-st-cm {
-  color: #fcd34d;
+  color: #B45309;
 }
 
 .esp-st-cm small {
   font-size: 12px;
   font-weight: 600;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .esp-st-sub {
-  font-size: 11px;
-  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
 }
 
 .esp-bar-track {
   position: relative;
-  height: 8px;
+  height: 9px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.18);
+  background: #E2E8F0;
   overflow: hidden;
 }
 
 .esp-bar-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #10b981, #38bdf8);
+  background: linear-gradient(90deg, #10B981, #0284C7);
   transition: width 0.25s ease, background 0.25s ease;
 }
 
 .level-bd1 .esp-bar-fill {
-  background: linear-gradient(90deg, #f59e0b, #fbbf24);
+  background: linear-gradient(90deg, #F59E0B, #D97706);
 }
 
 .level-bd2 .esp-bar-fill {
-  background: linear-gradient(90deg, #f97316, #fb923c);
+  background: linear-gradient(90deg, #F97316, #EA580C);
 }
 
 .level-bd3 .esp-bar-fill {
-  background: linear-gradient(90deg, #dc2626, #f43f5e);
+  background: linear-gradient(90deg, #DC2626, #B91C1C);
 }
 
 .esp-tick {
@@ -2791,26 +2829,26 @@ button, input, select, textarea {
   top: 0;
   bottom: 0;
   width: 1.5px;
-  background: rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.28);
 }
 
 .esp-tick.bd3 {
-  background: rgba(248, 113, 113, 0.9);
+  background: rgba(185, 28, 28, 0.75);
 }
 
 .esp-st-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10.5px;
-  color: #94a3b8;
+  font-size: 11px;
+  color: #475569;
 }
 
 .water-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
@@ -2819,41 +2857,41 @@ button, input, select, textarea {
 }
 
 .water-tag.safe {
-  background: rgba(16, 185, 129, 0.16);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #6EE7B7;
 }
 
 .water-tag.bd1 {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #F59E0B;
 }
 
 .water-tag.bd2 {
-  background: rgba(249, 115, 22, 0.2);
-  color: #fb923c;
-  border: 1px solid rgba(249, 115, 22, 0.5);
+  background: #FFEDD5;
+  color: #9A3412;
+  border: 1px solid #F97316;
 }
 
 .water-tag.bd3 {
-  background: rgba(239, 68, 68, 0.24);
-  color: #fca5a5;
-  border: 1px solid rgba(239, 68, 68, 0.7);
+  background: #DC2626;
+  color: #FFFFFF;
+  border: 1px solid #B91C1C;
   animation: espBd3Pulse 1.2s infinite;
 }
 
 @keyframes espBd3Pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
-  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
 }
 
 /* CamIP Modal Attached ESP32 Water Sensor Card */
 .cam-esp-water-card {
-  background: rgba(15, 23, 42, 0.82);
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  background: #F8FAFC;
+  border: 1.5px solid #BAE6FD;
   border-radius: 12px;
-  padding: 11px 12px;
+  padding: 12px 13px;
   margin-bottom: 12px;
   display: flex;
   flex-direction: column;
@@ -2861,18 +2899,18 @@ button, input, select, textarea {
 }
 
 .cam-esp-water-card.level-bd3 {
-  border-color: rgba(239, 68, 68, 0.85);
-  background: rgba(239, 68, 68, 0.14);
+  border-color: #DC2626;
+  background: #FEF2F2;
 }
 
 .cam-esp-water-card.level-bd2 {
-  border-color: rgba(249, 115, 22, 0.6);
-  background: rgba(249, 115, 22, 0.1);
+  border-color: #F97316;
+  background: #FFF7ED;
 }
 
 .cam-esp-water-card.level-bd1 {
-  border-color: rgba(245, 158, 11, 0.5);
-  background: rgba(245, 158, 11, 0.08);
+  border-color: #F59E0B;
+  background: #FFFBEB;
 }
 
 .cam-esp-head {
@@ -2886,14 +2924,14 @@ button, input, select, textarea {
   display: block;
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #38bdf8;
+  letter-spacing: 0.05em;
+  color: #0369A1;
   margin-bottom: 2px;
 }
 
 .cam-esp-head strong {
   font-size: 12.5px;
-  color: #f8fafc;
+  color: #0F172A;
 }
 
 .cam-esp-metrics {
@@ -2906,16 +2944,25 @@ button, input, select, textarea {
 .cam-esp-val {
   font-size: 22px;
   font-weight: 800;
-  color: #38bdf8;
+  color: #0284C7;
 }
 
 .cam-esp-water-card.level-bd3 .cam-esp-val {
-  color: #fca5a5;
+  color: #B91C1C;
+}
+
+.cam-esp-water-card.level-bd2 .cam-esp-val {
+  color: #C2410C;
+}
+
+.cam-esp-water-card.level-bd1 .cam-esp-val {
+  color: #B45309;
 }
 
 .cam-esp-sub {
-  font-size: 11px;
-  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #334155;
 }
 
 .cam-esp-foot {
@@ -2923,5 +2970,5 @@ button, input, select, textarea {
   align-items: center;
   justify-content: space-between;
   font-size: 10.5px;
-  color: #94a3b8;
+  color: #475569;
 }
