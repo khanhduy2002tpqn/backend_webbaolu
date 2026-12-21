@@ -6,11 +6,39 @@ on:
     - cron: "*/10 * * * *"
   workflow_dispatch:
 
+concurrency:
+  group: keep-render-backend-alive
+  cancel-in-progress: true
+
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Ping Render /health
         run: |
-          curl -fsS --retry 2 --max-time 30 https://backend-webbaolu.onrender.com/health
-          echo ""
+          URL="https://backend-webbaolu.onrender.com/health"
+          MAX_ATTEMPTS=5
+          RETRY_DELAY=15
+
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            BODY_FILE=$(mktemp)
+            HTTP_CODE=$(curl -sS -L --connect-timeout 15 --max-time 60 -o "$BODY_FILE" -w "%{http_code}" "$URL" || true)
+            BODY=$(head -c 300 "$BODY_FILE" | tr '\r\n' '  ')
+            rm -f "$BODY_FILE"
+
+            echo "[Attempt ${attempt}/${MAX_ATTEMPTS}] HTTP ${HTTP_CODE} | ${BODY}"
+
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "Render backend is healthy."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "Transient error or cold start detected. Retrying in ${RETRY_DELAY}s..."
+              sleep "$RETRY_DELAY"
+            fi
+          done
+
+          echo "::error::Render /health failed after ${MAX_ATTEMPTS} attempts (last HTTP status: ${HTTP_CODE})"
+          exit 1
