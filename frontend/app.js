@@ -177,6 +177,7 @@
     activeCamTab: 'live',
     activeCamStation: CAMIP_CAMERAS[0],
     espWaterData: null,
+    lastSabanCamActive: null,
     espHistoryById: {
       'saban-tram-1': [],
       'saban-tram-2': [],
@@ -1906,6 +1907,62 @@
     }
   }
 
+  function isSabanAiActive() {
+    const d = state.espWaterData;
+    if (!d) return false;
+    if (typeof d.ai_detection_active === 'boolean') return d.ai_detection_active;
+    if (typeof d.camera_active === 'boolean') return d.camera_active;
+    if (d.camera_gate_mode === 'manual_on') return true;
+    const camIdx = Number(d.cam_sensor_index || 4);
+    const camSensor = d.cam_sensor || (Array.isArray(d.stations) ? d.stations[camIdx - 1] : null);
+    return Boolean(camSensor && camSensor.is_bd3);
+  }
+
+  function syncCamModalAiUi() {
+    const d = state.espWaterData || {};
+    const stations = Array.isArray(d.stations) ? d.stations : [];
+    const camIdx = Number(d.cam_sensor_index || 4);
+    const camSensorObj = d.cam_sensor || stations[camIdx - 1] || stations[0] || null;
+    const gateMode = String(d.camera_gate_mode || 'auto_bd3');
+    const aiOn = isSabanAiActive();
+    const camIsBd3 = Boolean(d.cam_sensor_is_bd3 ?? camSensorObj?.is_bd3);
+
+    if ($('camipModalAiBadge')) {
+      if (camIsBd3) {
+        $('camipModalAiBadge').className = 'esp-cam-gate-pill active';
+        $('camipModalAiBadge').textContent = 'AI: Đang nhận diện (BĐ3)';
+      } else if (gateMode === 'manual_on') {
+        $('camipModalAiBadge').className = 'esp-cam-gate-pill manual';
+        $('camipModalAiBadge').textContent = 'AI: Bật thủ công';
+      } else {
+        $('camipModalAiBadge').className = 'esp-cam-gate-pill standby';
+        $('camipModalAiBadge').textContent = 'AI: Chờ Báo động 3';
+      }
+    }
+    if ($('btnCamModalToggleAi')) {
+      const isManual = gateMode === 'manual_on';
+      $('btnCamModalToggleAi').textContent = isManual ? 'AI: Bật thủ công (Chuyển tự động)' : 'AI tự động theo BĐ3';
+    }
+    if ($('hudFpsBadge') && state.camStatus) {
+      const camConnected =
+        typeof state.camStatus?.raspi_online === 'boolean'
+          ? state.camStatus.raspi_online && Boolean(state.camStatus?.is_camera_connected ?? true)
+          : Boolean(state.camStatus?.is_camera_connected ?? state.camStatus?.camera_connected);
+      const rawFps = Number(state.camStatus.capture_fps || state.camStatus.camera_info?.fps || state.camStatus.fps || (camConnected ? 20 : 0));
+      const fps = Math.max(1, Math.round(rawFps));
+      const threat = aiOn ? (state.camStatus.threat_level || 'SAFE') : 'SAFE';
+      $('hudFpsBadge').textContent = camConnected
+        ? (aiOn
+            ? `LIVE • ${fps} FPS • AI ĐANG NHẬN DIỆN (${threat})`
+            : `LIVE • ${fps} FPS • Camera thường (AI chờ Báo động 3)`)
+        : 'ĐANG CHỜ TÍN HIỆU CAMERA';
+    }
+    if (!aiOn && !state.sirenActive && $('camipModalThreatBadge')) {
+      $('camipModalThreatBadge').className = 'threat-tag safe';
+      $('camipModalThreatBadge').textContent = 'AN TOÀN';
+    }
+  }
+
   function startLiveMjpegStream() {
     const img = $('liveStreamImg');
     const placeholder = $('streamPlaceholder');
@@ -1994,17 +2051,23 @@
         }
       }
       if ($('hudFpsBadge')) {
+        const aiOn = isSabanAiActive();
         $('hudFpsBadge').textContent = camConnected
-          ? `RASPI CSI • ${fps} FPS${tempSuffix} • Mức đe dọa: ${threat}`
-          : 'SERVER RASPI AI SẴN SÀNG • CHỜ TÍN HIỆU CAMERA';
+          ? (aiOn
+              ? `LIVE • ${fps} FPS • AI ĐANG NHẬN DIỆN (${threat})`
+              : `LIVE • ${fps} FPS • Camera thường (AI chờ Báo động 3)`)
+          : 'ĐANG CHỜ TÍN HIỆU CAMERA';
       }
       if ($('hudZoneInfo')) {
         $('hudZoneInfo').textContent = `Vùng nước AI: ${state.waterZone.length} đỉnh`;
       }
 
       if (!state.sirenActive && $('kpiCamStatus')) {
-        $('kpiCamStatus').textContent = camConnected ? 'GIÁM SÁT AI 24/7' : 'SERVER AI ONLINE';
-        $('kpiCamStatus').style.color = camConnected ? '#34D399' : '#38BDF8';
+        const aiOn = isSabanAiActive();
+        $('kpiCamStatus').textContent = !camConnected
+          ? 'ĐANG CHỜ CAMERA'
+          : (aiOn ? 'AI ĐANG GIÁM SÁT (BĐ3)' : 'TRỰC TIẾP • AI CHỜ BĐ3');
+        $('kpiCamStatus').style.color = !camConnected ? '#38BDF8' : (aiOn ? '#EF4444' : '#0284C7');
       }
     } catch {
       state.camServerOnline = false;
@@ -3291,19 +3354,42 @@
 
   function applyEspWaterLevels(data) {
     if (!data || typeof data !== 'object') return;
+    const prevCamActive = state.lastSabanCamActive;
     state.espWaterData = data;
 
     const espOnline = Boolean(data.esp_online);
     const stations = Array.isArray(data.stations) ? data.stations : [];
     const bd3Count = Number(data.bd3_count ?? stations.filter((s) => s.is_bd3).length);
     const camIdx = Number(data.cam_sensor_index || 4);
+    const gateMode = String(data.camera_gate_mode || 'auto_bd3');
+    const aiActive = isSabanAiActive();
+    const camSensorObj = data.cam_sensor || stations[camIdx - 1] || stations[0] || null;
+    const camIsBd3 = Boolean(data.cam_sensor_is_bd3 ?? camSensorObj?.is_bd3);
+    state.lastSabanCamActive = aiActive;
 
     if ($('espBd3Summary')) {
       $('espBd3Summary').className = `water-tag ${bd3Count > 0 ? 'bd3' : 'safe'}`;
       $('espBd3Summary').textContent = bd3Count > 0 ? `${bd3Count}/4 trạm BĐ3` : '0/4 trạm BĐ3';
     }
+    if ($('espCamTriggerPill')) {
+      if (camIsBd3) {
+        $('espCamTriggerPill').className = 'esp-cam-gate-pill active';
+        $('espCamTriggerPill').textContent = 'Nhận diện AI: Đang hoạt động (BĐ3)';
+      } else if (gateMode === 'manual_on') {
+        $('espCamTriggerPill').className = 'esp-cam-gate-pill manual';
+        $('espCamTriggerPill').textContent = 'Nhận diện AI: Bật thủ công';
+      } else {
+        $('espCamTriggerPill').className = 'esp-cam-gate-pill standby';
+        $('espCamTriggerPill').textContent = 'Nhận diện AI: Chờ Báo động 3';
+      }
+    }
+    if ($('btnToggleCamGateMode')) {
+      const isManual = gateMode === 'manual_on';
+      $('btnToggleCamGateMode').className = `btn-esp-gate${isManual ? ' manual' : ''}`;
+      $('btnToggleCamGateMode').textContent = isManual ? 'AI: Bật thủ công' : 'AI tự động theo BĐ3';
+    }
     if ($('espDeviceLabel')) {
-      $('espDeviceLabel').textContent = `ESP32: ${data.device_id || 'esp32-saban-01'}`;
+      $('espDeviceLabel').textContent = espOnline ? 'Cảm biến: Trực tuyến' : 'Cảm biến: Đang chờ tín hiệu';
     }
     if ($('espUpdatedAt')) {
       $('espUpdatedAt').textContent = data.updated_at ? `Cập nhật: ${data.updated_at}` : 'Chưa có dữ liệu';
@@ -3317,17 +3403,20 @@
           const pct = Math.max(0, Math.min(100, Number(st.percent || 0)));
           const cmTxt = formatViDecimal(st.water_cm, 2);
           const isCamAttached = Number(st.index) === camIdx;
+          const footLeft = isCamAttached
+            ? (st.is_bd3 ? 'Đang chạy nhận diện AI' : 'Tự bật AI khi đạt BĐ3')
+            : (st.is_bd3 ? 'Ngập mức BĐ3' : 'Không báo BĐ3');
           return `<div class="esp-station-tile clickable ${ui.tileCls}" data-espid="${escapeHtml(st.id || `saban-tram-${st.index}`)}" role="button" tabindex="0" title="Nhấn để xem biểu đồ biến thiên mực nước">
             <div class="esp-st-top">
               <div>
                 <div class="esp-st-name">${escapeHtml(st.name || `Trạm ${st.index}`)}</div>
-                <div class="esp-st-zone">${escapeHtml(st.zone || '')}${isCamAttached ? ' • Gắn Cam' : ''}</div>
+                <div class="esp-st-zone">${escapeHtml(st.zone || '')}${isCamAttached ? ' • Gắn Camera' : ''}</div>
               </div>
               <span class="water-tag ${ui.tagCls}">${escapeHtml(st.alert_label || ui.label)}</span>
             </div>
             <div class="esp-st-mid">
               <div class="esp-st-cm mono">${cmTxt} <small>cm</small></div>
-              <div class="esp-st-sub mono">${Math.round(pct)}% • ADC ${Number(st.adc || 0)}</div>
+              <div class="esp-st-sub mono">${Math.round(pct)}% ngưỡng cảnh báo</div>
             </div>
             <div class="esp-bar-track">
               <div class="esp-bar-fill" style="width:${pct.toFixed(1)}%"></div>
@@ -3336,7 +3425,7 @@
               <span class="esp-tick bd3" style="left:75%" title="BĐ3"></span>
             </div>
             <div class="esp-st-foot mono">
-              <span>${st.is_bd3 ? 'Ngập mức BĐ3' : 'Không báo BĐ3'}</span>
+              <span>${footLeft}</span>
               <span class="esp-chart-link">Xem biểu đồ</span>
             </div>
           </div>`;
@@ -3395,8 +3484,16 @@
       if ($('camEspUpdatedAt')) {
         $('camEspUpdatedAt').textContent = data.updated_at ? String(data.updated_at).slice(11, 19) : '--:--:--';
       }
-      if ($('kpiCamVideos') && espOnline) {
-        $('kpiCamVideos').textContent = `${ccm} cm (${camSensor.alert_label || cui.label}) • Mở Cam`;
+      if (!state.sirenActive && $('kpiCamStatus')) {
+        $('kpiCamStatus').textContent = aiActive
+          ? (camIsBd3 ? 'AI ĐANG GIÁM SÁT (BĐ3)' : 'AI BẬT THỦ CÔNG')
+          : 'TRỰC TIẾP • AI CHỜ BĐ3';
+        $('kpiCamStatus').style.color = aiActive ? '#EF4444' : '#0284C7';
+      }
+      if ($('kpiCamVideos')) {
+        $('kpiCamVideos').textContent = aiActive
+          ? `${ccm} cm (${camSensor.alert_label || cui.label}) • Đang nhận diện AI`
+          : `${ccm} cm • Camera trực tiếp (AI bật khi BĐ3)`;
       }
 
       const camConnected =
@@ -3404,6 +3501,29 @@
           ? state.camStatus.raspi_online && Boolean(state.camStatus?.is_camera_connected ?? true)
           : Boolean(state.camStatus?.is_camera_connected ?? state.camStatus?.camera_connected);
       updateCamStationMarkerStatus(camConnected);
+    }
+
+    // Cập nhật tức thì toàn bộ trạng thái AI bên trong cửa sổ Camera (nếu đang mở)
+    syncCamModalAiUi();
+
+    // Thông báo khi trạng thái nhận diện AI bật/tắt theo mức Báo động 3 (luồng camera vẫn phát liên tục)
+    if (prevCamActive !== null && prevCamActive !== aiActive) {
+      if (aiActive) {
+        showToast(
+          camIsBd3
+            ? '🚨 Mực nước chạm Báo động 3 — Nhận diện AI đã tự động kích hoạt!'
+            : '🎥 Đã bật nhận diện AI thủ công trên luồng camera.',
+          camIsBd3 ? 'alert' : 'success'
+        );
+      } else {
+        showToast('✅ Mực nước dưới Báo động 3 — Tắt nhận diện AI, camera tiếp tục phát bình thường.', 'info');
+      }
+      if (state.camModalOpen && state.activeCamTab === 'live') {
+        if (!$('liveStreamImg')?.classList.contains('loaded')) {
+          startLiveMjpegStream();
+        }
+        setTimeout(pollCamIpStatus, 700);
+      }
     }
 
     if (state.espChartOpen) {
@@ -3686,12 +3806,38 @@
     }
   }
 
+  async function setEspCameraGateMode(mode) {
+    try {
+      const data = await camFetchJson('/api/esp/camera-gate', {
+        method: 'POST',
+        body: JSON.stringify({ mode }),
+      });
+      applyEspWaterLevels(data);
+      // Đồng bộ song song xuống Pi nếu có tunnel để phản hồi ngay lập tức
+      if (typeof edgeFetchJson === 'function') {
+        edgeFetchJson('/api/esp/camera-gate', {
+          method: 'POST',
+          body: JSON.stringify({ mode, from_cloud_sync: true }),
+        }).catch(() => {});
+      }
+    } catch (err) {
+      showToast(`Không thể đổi chế độ AI: ${err?.message || 'Lỗi kết nối'}`, 'error');
+    }
+  }
+
   async function bootstrap() {
     startSystemClock();
     await autoDiscoverRasPiCloudTunnel();
     bindGlobalEvents();
     bindEspChartEvents();
     $('btnResetEspStations')?.addEventListener('click', resetEspWaterLevels);
+    $('espCamTriggerPill')?.addEventListener('click', () => openCamIpModal(CAMIP_CAMERAS[0], 'live'));
+    const onToggleAiMode = () => {
+      const curMode = String(state.espWaterData?.camera_gate_mode || 'auto_bd3');
+      setEspCameraGateMode(curMode === 'manual_on' ? 'auto_bd3' : 'manual_on');
+    };
+    $('btnToggleCamGateMode')?.addEventListener('click', onToggleAiMode);
+    $('btnCamModalToggleAi')?.addEventListener('click', onToggleAiMode);
     initFloodMap();
     initChartSelector();
     initZoneCanvasInteractions();

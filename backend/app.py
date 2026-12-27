@@ -203,7 +203,7 @@ ESP_DEFAULT_STATIONS: List[Dict[str, Any]] = [
         "id": "saban-tram-1",
         "name": "Trạm 1 (Thượng lưu trái)",
         "zone": "Thượng lưu nhánh trái",
-        "pin_hint": "GPIO 34",
+        "pin_hint": "GPIO 32",
         "lat": 15.8935,
         "lng": 108.1655,
     },
@@ -221,16 +221,16 @@ ESP_DEFAULT_STATIONS: List[Dict[str, Any]] = [
         "id": "saban-tram-3",
         "name": "Trạm 3 (Hạ lưu phải)",
         "zone": "Hạ lưu nhánh phải",
-        "pin_hint": "GPIO 32",
+        "pin_hint": "GPIO 36",
         "lat": 15.8878,
         "lng": 108.1782,
     },
     {
         "index": 4,
         "id": "saban-tram-4",
-        "name": "Trạm 4 (Hạ lưu trái • Trạm CamIP)",
-        "zone": "Hạ lưu nhánh trái — Gắn kèm Camera AI",
-        "pin_hint": "GPIO 33",
+        "name": "Trạm 4 (Hạ lưu trái • Trạm Camera)",
+        "zone": "Hạ lưu nhánh trái — Tự bật nhận diện AI khi Báo động 3",
+        "pin_hint": "GPIO 39",
         "lat": 15.889210,
         "lng": 108.173016,
     },
@@ -326,6 +326,7 @@ esp_water_state: Dict[str, Any] = {
     "device_id": "esp32-saban-01",
     "cam_station_id": "cam-dbt-dt609",
     "cam_sensor_index": 4,
+    "camera_gate_mode": "auto_bd3",  # "auto_bd3" | "manual_on"
     "stations": [_evaluate_esp_sensor({"adc": 0, "percent": 0.0, "water_cm": 0.0}, m) for m in ESP_DEFAULT_STATIONS],
     "cam_sensor": None,
     "last_update_epoch": 0.0,
@@ -371,6 +372,10 @@ def get_esp_water_levels_payload() -> Dict[str, Any]:
         cam_sensor = dict(matched)
     bd3_count = sum(1 for s in stations if s.get("is_bd3"))
     alert_count = sum(1 for s in stations if s.get("is_alert"))
+    gate_mode = str(esp_water_state.get("camera_gate_mode") or "auto_bd3")
+    cam_is_bd3 = bool(cam_sensor and cam_sensor.get("is_bd3"))
+    camera_active = True if gate_mode == "manual_on" else cam_is_bd3
+    trigger_pin = str((cam_sensor or {}).get("pin_hint") or "GPIO 39")
     return {
         "device_id": esp_water_state.get("device_id", "esp32-saban-01"),
         "esp_online": online,
@@ -379,6 +384,11 @@ def get_esp_water_levels_payload() -> Dict[str, Any]:
         "cam_station_id": esp_water_state.get("cam_station_id", "cam-dbt-dt609"),
         "cam_sensor_index": cam_idx,
         "cam_sensor": cam_sensor,
+        "camera_gate_mode": gate_mode,
+        "camera_trigger_pin": trigger_pin,
+        "cam_sensor_is_bd3": cam_is_bd3,
+        "camera_active": camera_active,
+        "ai_detection_active": camera_active,
         "stations": stations,
         "bd3_count": bd3_count,
         "alert_count": alert_count,
@@ -473,12 +483,17 @@ async def register_edge_station(req: EdgeRegisterRequest):
             "timestamp": _vn_now_str(),
         })
 
+    esp_snap = get_esp_water_levels_payload()
     return {
         "status": "SUCCESS",
         "raspi_online": True,
         "tunnel_url": edge_station_state["tunnel_url"],
         "desired_water_zone": water_zone_points if water_zone_pending_edge_sync else None,
         "water_zone_version": water_zone_version,
+        "camera_active": esp_snap["camera_active"],
+        "ai_detection_active": esp_snap["ai_detection_active"],
+        "cam_sensor_is_bd3": esp_snap["cam_sensor_is_bd3"],
+        "camera_gate_mode": esp_snap["camera_gate_mode"],
     }
 
 
@@ -642,9 +657,34 @@ def api_get_esp_water_levels_history(station_id: Optional[str] = None, limit: in
     }
 
 
+def _push_esp_state_to_edge_sync(path: str, body: Dict[str, Any]) -> None:
+    """Đẩy tức thì trạng thái Báo động 3 / chế độ AI từ Cloud xuống Raspberry Pi qua Tunnel."""
+    t_url = str(edge_station_state.get("tunnel_url") or "").strip().rstrip("/")
+    if not t_url:
+        return
+    try:
+        raw = json.dumps({**body, "from_cloud_sync": True}).encode("utf-8")
+        req = urllib.request.Request(
+            f"{t_url}{path}",
+            data=raw,
+            headers={
+                "Content-Type": "application/json",
+                "User-Agent": "Mozilla/5.0 CamIp-Cloud-Sync/3.0",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=3.0):
+            pass
+    except Exception as exc:
+        print(f"[Cloud->Pi] Không đẩy được trạng thái AI xuống Pi: {exc}")
+
+
 @app.post("/api/esp/water-levels")
 async def api_post_esp_water_levels(payload: Dict[str, Any]):
     """Nhận dữ liệu 4 panel cảm biến mực nước từ 1 mạch ESP32 và cập nhật tức thì lên Web."""
+    prev_snapshot = get_esp_water_levels_payload()
+    prev_ai_active = bool(prev_snapshot.get("ai_detection_active"))
+
     device_id = str(payload.get("device_id") or "esp32-saban-01")
     cam_station_id = str(payload.get("cam_station_id") or "cam-dbt-dt609")
     cam_sensor_index = int(payload.get("cam_sensor_index") or 4)
@@ -703,6 +743,28 @@ async def api_post_esp_water_levels(payload: Dict[str, Any]):
     )
 
     snapshot = get_esp_water_levels_payload()
+    if bool(snapshot.get("ai_detection_active")) != prev_ai_active:
+        asyncio.create_task(
+            asyncio.to_thread(_push_esp_state_to_edge_sync, "/api/esp/water-levels", payload)
+        )
+    await broadcast_ws({
+        "type": "ESP_WATER_LEVELS_UPDATED",
+        "data": snapshot,
+    })
+    return {"status": "SUCCESS", **snapshot}
+
+
+@app.post("/api/esp/camera-gate")
+async def api_set_esp_camera_gate(payload: Dict[str, Any]):
+    """Chuyển chế độ nhận diện AI: auto_bd3 (tự bật khi Trạm 4 đạt BĐ3) hoặc manual_on."""
+    mode = str(payload.get("mode") or "auto_bd3").strip().lower()
+    if mode not in ("auto_bd3", "manual_on"):
+        mode = "auto_bd3"
+    esp_water_state["camera_gate_mode"] = mode
+    snapshot = get_esp_water_levels_payload()
+    asyncio.create_task(
+        asyncio.to_thread(_push_esp_state_to_edge_sync, "/api/esp/camera-gate", {"mode": mode})
+    )
     await broadcast_ws({
         "type": "ESP_WATER_LEVELS_UPDATED",
         "data": snapshot,
