@@ -1915,7 +1915,7 @@
     if (d.camera_gate_mode === 'manual_on') return true;
     const camIdx = Number(d.cam_sensor_index || 3);
     const camSensor = d.cam_sensor || (Array.isArray(d.stations) ? d.stations[camIdx - 1] : null);
-    return Boolean(camSensor && camSensor.is_bd3);
+    return Boolean(camSensor && (camSensor.is_bd2 || Number(camSensor.severity || 0) >= 2));
   }
 
   function syncCamModalAiUi() {
@@ -1925,23 +1925,25 @@
     const camSensorObj = d.cam_sensor || stations[camIdx - 1] || stations[0] || null;
     const gateMode = String(d.camera_gate_mode || 'auto_bd3');
     const aiOn = isSabanAiActive();
-    const camIsBd3 = Boolean(d.cam_sensor_is_bd3 ?? camSensorObj?.is_bd3);
+    const camIsTrigger = Boolean(
+      d.cam_sensor_is_bd2 ?? (camSensorObj && (camSensorObj.is_bd2 || Number(camSensorObj.severity || 0) >= 2))
+    );
 
     if ($('camipModalAiBadge')) {
-      if (camIsBd3) {
+      if (camIsTrigger) {
         $('camipModalAiBadge').className = 'esp-cam-gate-pill active';
-        $('camipModalAiBadge').textContent = 'AI: Đang nhận diện (BĐ3)';
+        $('camipModalAiBadge').textContent = 'AI: Đang nhận diện (BĐ2+)';
       } else if (gateMode === 'manual_on') {
         $('camipModalAiBadge').className = 'esp-cam-gate-pill manual';
         $('camipModalAiBadge').textContent = 'AI: Bật thủ công';
       } else {
         $('camipModalAiBadge').className = 'esp-cam-gate-pill standby';
-        $('camipModalAiBadge').textContent = 'AI: Chờ Báo động 3';
+        $('camipModalAiBadge').textContent = 'AI: Chờ BĐ2';
       }
     }
     if ($('btnCamModalToggleAi')) {
       const isManual = gateMode === 'manual_on';
-      $('btnCamModalToggleAi').textContent = isManual ? 'AI: Bật thủ công (Chuyển tự động)' : 'AI tự động theo BĐ3';
+      $('btnCamModalToggleAi').textContent = isManual ? 'AI: Bật thủ công (Chuyển tự động)' : 'AI tự động theo BĐ2';
     }
     if ($('hudFpsBadge') && state.camStatus) {
       const camConnected =
@@ -1954,7 +1956,7 @@
       $('hudFpsBadge').textContent = camConnected
         ? (aiOn
             ? `LIVE • ${fps} FPS • AI ĐANG NHẬN DIỆN (${threat})`
-            : `LIVE • ${fps} FPS • Camera thường (AI chờ Báo động 3)`)
+            : `LIVE • ${fps} FPS • Camera thường (AI chờ BĐ2)`)
         : 'ĐANG CHỜ TÍN HIỆU CAMERA';
     }
     if (!aiOn && !state.sirenActive && $('camipModalThreatBadge')) {
@@ -2055,7 +2057,7 @@
         $('hudFpsBadge').textContent = camConnected
           ? (aiOn
               ? `LIVE • ${fps} FPS • AI ĐANG NHẬN DIỆN (${threat})`
-              : `LIVE • ${fps} FPS • Camera thường (AI chờ Báo động 3)`)
+              : `LIVE • ${fps} FPS • Camera thường (AI chờ BĐ2)`)
           : 'ĐANG CHỜ TÍN HIỆU CAMERA';
       }
       if ($('hudZoneInfo')) {
@@ -2066,7 +2068,7 @@
         const aiOn = isSabanAiActive();
         $('kpiCamStatus').textContent = !camConnected
           ? 'ĐANG CHỜ CAMERA'
-          : (aiOn ? 'AI ĐANG GIÁM SÁT (BĐ3)' : 'TRỰC TIẾP • AI CHỜ BĐ3');
+          : (aiOn ? 'AI ĐANG GIÁM SÁT (BĐ2+)' : 'TRỰC TIẾP • AI CHỜ BĐ2');
         $('kpiCamStatus').style.color = !camConnected ? '#38BDF8' : (aiOn ? '#EF4444' : '#0284C7');
       }
     } catch {
@@ -3364,7 +3366,9 @@
     const gateMode = String(data.camera_gate_mode || 'auto_bd3');
     const aiActive = isSabanAiActive();
     const camSensorObj = data.cam_sensor || stations[camIdx - 1] || stations[0] || null;
-    const camIsBd3 = Boolean(data.cam_sensor_is_bd3 ?? camSensorObj?.is_bd3);
+    const camIsTrigger = Boolean(
+      data.cam_sensor_is_bd2 ?? (camSensorObj && (camSensorObj.is_bd2 || Number(camSensorObj.severity || 0) >= 2))
+    );
     state.lastSabanCamActive = aiActive;
 
     if ($('espBd3Summary')) {
@@ -3372,21 +3376,21 @@
       $('espBd3Summary').textContent = bd3Count > 0 ? `${bd3Count}/4 trạm BĐ3` : '0/4 trạm BĐ3';
     }
     if ($('espCamTriggerPill')) {
-      if (camIsBd3) {
+      if (camIsTrigger) {
         $('espCamTriggerPill').className = 'esp-cam-gate-pill active';
-        $('espCamTriggerPill').textContent = 'Nhận diện AI: Đang hoạt động (BĐ3)';
+        $('espCamTriggerPill').textContent = 'Nhận diện AI: Đang hoạt động (BĐ2+)';
       } else if (gateMode === 'manual_on') {
         $('espCamTriggerPill').className = 'esp-cam-gate-pill manual';
         $('espCamTriggerPill').textContent = 'Nhận diện AI: Bật thủ công';
       } else {
         $('espCamTriggerPill').className = 'esp-cam-gate-pill standby';
-        $('espCamTriggerPill').textContent = 'Nhận diện AI: Chờ Báo động 3';
+        $('espCamTriggerPill').textContent = 'Nhận diện AI: Chờ BĐ2';
       }
     }
     if ($('btnToggleCamGateMode')) {
       const isManual = gateMode === 'manual_on';
       $('btnToggleCamGateMode').className = `btn-esp-gate${isManual ? ' manual' : ''}`;
-      $('btnToggleCamGateMode').textContent = isManual ? 'AI: Bật thủ công' : 'AI tự động theo BĐ3';
+      $('btnToggleCamGateMode').textContent = isManual ? 'AI: Bật thủ công' : 'AI tự động theo BĐ2';
     }
     if ($('espDeviceLabel')) {
       $('espDeviceLabel').textContent = espOnline ? 'Cảm biến: Trực tuyến' : 'Cảm biến: Đang chờ tín hiệu';
@@ -3403,20 +3407,21 @@
           const pct = Math.max(0, Math.min(100, Number(st.percent || 0)));
           const cmTxt = formatViDecimal(st.water_cm, 2);
           const isCamAttached = Number(st.index) === camIdx;
+          const isStTrigger = Boolean(st.is_bd2 || Number(st.severity || 0) >= 2);
           const footLeft = isCamAttached
-            ? (st.is_bd3 ? 'Đang chạy nhận diện AI' : 'Tự bật AI khi đạt BĐ3')
-            : (st.is_bd3 ? 'Ngập mức BĐ3' : 'Không báo BĐ3');
+            ? (isStTrigger ? 'AI đang bật' : 'AI chờ BĐ2')
+            : (st.is_bd3 ? 'Ngập mức BĐ3' : 'Bình thường');
           return `<div class="esp-station-tile clickable ${ui.tileCls}" data-espid="${escapeHtml(st.id || `saban-tram-${st.index}`)}" role="button" tabindex="0" title="Nhấn để xem biểu đồ biến thiên mực nước">
             <div class="esp-st-top">
               <div>
                 <div class="esp-st-name">${escapeHtml(st.name || `Trạm ${st.index}`)}</div>
-                <div class="esp-st-zone">${escapeHtml(st.zone || '')}${isCamAttached ? ' • Gắn Camera' : ''}</div>
+                <div class="esp-st-zone">${escapeHtml(st.zone || '')}${isCamAttached ? ' • Camera' : ''}</div>
               </div>
               <span class="water-tag ${ui.tagCls}">${escapeHtml(st.alert_label || ui.label)}</span>
             </div>
             <div class="esp-st-mid">
               <div class="esp-st-cm mono">${cmTxt} <small>cm</small></div>
-              <div class="esp-st-sub mono">${Math.round(pct)}% ngưỡng cảnh báo</div>
+              <div class="esp-st-sub mono">${Math.round(pct)}%</div>
             </div>
             <div class="esp-bar-track">
               <div class="esp-bar-fill" style="width:${pct.toFixed(1)}%"></div>
@@ -3486,14 +3491,14 @@
       }
       if (!state.sirenActive && $('kpiCamStatus')) {
         $('kpiCamStatus').textContent = aiActive
-          ? (camIsBd3 ? 'AI ĐANG GIÁM SÁT (BĐ3)' : 'AI BẬT THỦ CÔNG')
-          : 'TRỰC TIẾP • AI CHỜ BĐ3';
+          ? (camIsTrigger ? 'AI ĐANG GIÁM SÁT (BĐ2+)' : 'AI BẬT THỦ CÔNG')
+          : 'TRỰC TIẾP • AI CHỜ BĐ2';
         $('kpiCamStatus').style.color = aiActive ? '#EF4444' : '#0284C7';
       }
       if ($('kpiCamVideos')) {
         $('kpiCamVideos').textContent = aiActive
           ? `${ccm} cm (${camSensor.alert_label || cui.label}) • Đang nhận diện AI`
-          : `${ccm} cm • Camera trực tiếp (AI bật khi BĐ3)`;
+          : `${ccm} cm • Camera trực tiếp (AI bật khi BĐ2)`;
       }
 
       const camConnected =
@@ -3506,17 +3511,17 @@
     // Cập nhật tức thì toàn bộ trạng thái AI bên trong cửa sổ Camera (nếu đang mở)
     syncCamModalAiUi();
 
-    // Thông báo khi trạng thái nhận diện AI bật/tắt theo mức Báo động 3 (luồng camera vẫn phát liên tục)
+    // Thông báo khi trạng thái nhận diện AI bật/tắt theo mức Báo động 2 (luồng camera vẫn phát liên tục)
     if (prevCamActive !== null && prevCamActive !== aiActive) {
       if (aiActive) {
         showToast(
-          camIsBd3
-            ? '🚨 Mực nước chạm Báo động 3 — Nhận diện AI đã tự động kích hoạt!'
+          camIsTrigger
+            ? '🚨 Mực nước chạm Báo động 2 — Nhận diện AI đã tự động kích hoạt!'
             : '🎥 Đã bật nhận diện AI thủ công trên luồng camera.',
-          camIsBd3 ? 'alert' : 'success'
+          camIsTrigger ? 'alert' : 'success'
         );
       } else {
-        showToast('✅ Mực nước dưới Báo động 3 — Tắt nhận diện AI, camera tiếp tục phát bình thường.', 'info');
+        showToast('✅ Mực nước dưới Báo động 2 — Tắt nhận diện AI, camera tiếp tục phát bình thường.', 'info');
       }
       if (state.camModalOpen && state.activeCamTab === 'live') {
         if (!$('liveStreamImg')?.classList.contains('loaded')) {

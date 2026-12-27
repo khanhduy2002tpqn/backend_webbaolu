@@ -219,8 +219,8 @@ ESP_DEFAULT_STATIONS: List[Dict[str, Any]] = [
     {
         "index": 3,
         "id": "saban-tram-3",
-        "name": "Trạm 3 (Hạ lưu phải • Trạm Camera)",
-        "zone": "Hạ lưu nhánh phải — Tự bật nhận diện AI khi Báo động 3",
+        "name": "Trạm 3 (Hạ lưu phải)",
+        "zone": "Hạ lưu nhánh phải",
         "pin_hint": "GPIO 36",
         "lat": 15.8878,
         "lng": 108.1782,
@@ -316,6 +316,7 @@ def _evaluate_esp_sensor(raw_item: Dict[str, Any], default_meta: Dict[str, Any])
         "alert_level": alert_level,
         "alert_label": alert_label,
         "severity": severity,
+        "is_bd2": severity >= 2,
         "is_bd3": severity >= 3,
         "is_alert": severity >= 1,
         "has_water": pct >= 10.0,
@@ -373,8 +374,9 @@ def get_esp_water_levels_payload() -> Dict[str, Any]:
     bd3_count = sum(1 for s in stations if s.get("is_bd3"))
     alert_count = sum(1 for s in stations if s.get("is_alert"))
     gate_mode = str(esp_water_state.get("camera_gate_mode") or "auto_bd3")
+    cam_is_bd2 = bool(cam_sensor and (cam_sensor.get("is_bd2") or int(cam_sensor.get("severity") or 0) >= 2))
     cam_is_bd3 = bool(cam_sensor and cam_sensor.get("is_bd3"))
-    camera_active = True if gate_mode == "manual_on" else cam_is_bd3
+    camera_active = True if gate_mode == "manual_on" else cam_is_bd2
     trigger_pin = str((cam_sensor or {}).get("pin_hint") or "GPIO 36")
     return {
         "device_id": esp_water_state.get("device_id", "esp32-saban-01"),
@@ -386,6 +388,8 @@ def get_esp_water_levels_payload() -> Dict[str, Any]:
         "cam_sensor": cam_sensor,
         "camera_gate_mode": gate_mode,
         "camera_trigger_pin": trigger_pin,
+        "ai_trigger_level": "BD2",
+        "cam_sensor_is_bd2": cam_is_bd2,
         "cam_sensor_is_bd3": cam_is_bd3,
         "camera_active": camera_active,
         "ai_detection_active": camera_active,
