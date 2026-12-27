@@ -219,8 +219,8 @@ ESP_DEFAULT_STATIONS: List[Dict[str, Any]] = [
     {
         "index": 3,
         "id": "saban-tram-3",
-        "name": "Trạm 3 (Hạ lưu phải)",
-        "zone": "Hạ lưu nhánh phải",
+        "name": "Trạm 3 (Hạ lưu phải • Trạm Camera)",
+        "zone": "Hạ lưu nhánh phải — Tự bật nhận diện AI khi Báo động 3",
         "pin_hint": "GPIO 36",
         "lat": 15.8878,
         "lng": 108.1782,
@@ -228,8 +228,8 @@ ESP_DEFAULT_STATIONS: List[Dict[str, Any]] = [
     {
         "index": 4,
         "id": "saban-tram-4",
-        "name": "Trạm 4 (Hạ lưu trái • Trạm Camera)",
-        "zone": "Hạ lưu nhánh trái — Tự bật nhận diện AI khi Báo động 3",
+        "name": "Trạm 4 (Hạ lưu trái)",
+        "zone": "Hạ lưu nhánh trái",
         "pin_hint": "GPIO 39",
         "lat": 15.889210,
         "lng": 108.173016,
@@ -305,9 +305,9 @@ def _evaluate_esp_sensor(raw_item: Dict[str, Any], default_meta: Dict[str, Any])
     return {
         "index": int(raw_item.get("index") or default_meta["index"]),
         "id": str(raw_item.get("id") or default_meta["id"]),
-        "name": str(raw_item.get("name") or default_meta["name"]),
-        "zone": str(raw_item.get("zone") or default_meta["zone"]),
-        "pin_hint": str(raw_item.get("pin_hint") or default_meta["pin_hint"]),
+        "name": str(default_meta["name"]),
+        "zone": str(default_meta["zone"]),
+        "pin_hint": str(default_meta["pin_hint"]),
         "lat": float(raw_item.get("lat") if raw_item.get("lat") is not None else default_meta["lat"]),
         "lng": float(raw_item.get("lng") if raw_item.get("lng") is not None else default_meta["lng"]),
         "adc": adc_val if adc_val is not None else 0,
@@ -325,7 +325,7 @@ def _evaluate_esp_sensor(raw_item: Dict[str, Any], default_meta: Dict[str, Any])
 esp_water_state: Dict[str, Any] = {
     "device_id": "esp32-saban-01",
     "cam_station_id": "cam-dbt-dt609",
-    "cam_sensor_index": 4,
+    "cam_sensor_index": 3,
     "camera_gate_mode": "auto_bd3",  # "auto_bd3" | "manual_on"
     "stations": [_evaluate_esp_sensor({"adc": 0, "percent": 0.0, "water_cm": 0.0}, m) for m in ESP_DEFAULT_STATIONS],
     "cam_sensor": None,
@@ -365,7 +365,7 @@ def get_esp_water_levels_payload() -> Dict[str, Any]:
     age_s = round(time.time() - last_ep, 1) if last_ep > 0 else None
     online = bool(last_ep > 0 and age_s is not None and age_s <= 15.0)
     stations = list(esp_water_state.get("stations") or [])
-    cam_idx = int(esp_water_state.get("cam_sensor_index") or 4)
+    cam_idx = 3
     cam_sensor = esp_water_state.get("cam_sensor")
     if cam_sensor is None and stations:
         matched = next((s for s in stations if s.get("index") == cam_idx), stations[-1])
@@ -375,7 +375,7 @@ def get_esp_water_levels_payload() -> Dict[str, Any]:
     gate_mode = str(esp_water_state.get("camera_gate_mode") or "auto_bd3")
     cam_is_bd3 = bool(cam_sensor and cam_sensor.get("is_bd3"))
     camera_active = True if gate_mode == "manual_on" else cam_is_bd3
-    trigger_pin = str((cam_sensor or {}).get("pin_hint") or "GPIO 39")
+    trigger_pin = str((cam_sensor or {}).get("pin_hint") or "GPIO 36")
     return {
         "device_id": esp_water_state.get("device_id", "esp32-saban-01"),
         "esp_online": online,
@@ -687,9 +687,8 @@ async def api_post_esp_water_levels(payload: Dict[str, Any]):
 
     device_id = str(payload.get("device_id") or "esp32-saban-01")
     cam_station_id = str(payload.get("cam_station_id") or "cam-dbt-dt609")
-    cam_sensor_index = int(payload.get("cam_sensor_index") or 4)
-    if cam_sensor_index < 1 or cam_sensor_index > 4:
-        cam_sensor_index = 4
+    # Cố định Trạm 3 làm trạm kích hoạt nhận diện AI (tương thích ngay cả khi ESP32 chưa nạp lại firmware)
+    cam_sensor_index = 3
 
     raw_stations = payload.get("stations")
     raw_sensors = payload.get("sensors")

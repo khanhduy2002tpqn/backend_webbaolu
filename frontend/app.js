@@ -1913,7 +1913,7 @@
     if (typeof d.ai_detection_active === 'boolean') return d.ai_detection_active;
     if (typeof d.camera_active === 'boolean') return d.camera_active;
     if (d.camera_gate_mode === 'manual_on') return true;
-    const camIdx = Number(d.cam_sensor_index || 4);
+    const camIdx = Number(d.cam_sensor_index || 3);
     const camSensor = d.cam_sensor || (Array.isArray(d.stations) ? d.stations[camIdx - 1] : null);
     return Boolean(camSensor && camSensor.is_bd3);
   }
@@ -1921,7 +1921,7 @@
   function syncCamModalAiUi() {
     const d = state.espWaterData || {};
     const stations = Array.isArray(d.stations) ? d.stations : [];
-    const camIdx = Number(d.cam_sensor_index || 4);
+    const camIdx = Number(d.cam_sensor_index || 3);
     const camSensorObj = d.cam_sensor || stations[camIdx - 1] || stations[0] || null;
     const gateMode = String(d.camera_gate_mode || 'auto_bd3');
     const aiOn = isSabanAiActive();
@@ -3360,7 +3360,7 @@
     const espOnline = Boolean(data.esp_online);
     const stations = Array.isArray(data.stations) ? data.stations : [];
     const bd3Count = Number(data.bd3_count ?? stations.filter((s) => s.is_bd3).length);
-    const camIdx = Number(data.cam_sensor_index || 4);
+    const camIdx = Number(data.cam_sensor_index || 3);
     const gateMode = String(data.camera_gate_mode || 'auto_bd3');
     const aiActive = isSabanAiActive();
     const camSensorObj = data.cam_sensor || stations[camIdx - 1] || stations[0] || null;
@@ -3736,7 +3736,7 @@
       openEspChartModal(tile.dataset.espid);
     });
     $('camEspWaterCard')?.addEventListener('click', () => {
-      const camIdx = Number(state.espWaterData?.cam_sensor_index || 4);
+      const camIdx = Number(state.espWaterData?.cam_sensor_index || 3);
       openEspChartModal(`saban-tram-${camIdx}`);
     });
     $('btnCloseEspChartModal')?.addEventListener('click', closeEspChartModal);
@@ -3761,7 +3761,7 @@
           method: 'POST',
           body: JSON.stringify({
             device_id: state.espWaterData?.device_id || 'esp32-saban-01',
-            cam_sensor_index: state.espWaterData?.cam_sensor_index || 4,
+            cam_sensor_index: state.espWaterData?.cam_sensor_index || 3,
             sensors: curAdcs.length === 4 ? curAdcs : [0, 0, 0, 0],
             clear_history: true,
           }),
@@ -3793,7 +3793,7 @@
         body: JSON.stringify({
           device_id: state.espWaterData?.device_id || 'esp32-saban-01',
           cam_station_id: state.espWaterData?.cam_station_id || 'cam-dbt-dt609',
-          cam_sensor_index: state.espWaterData?.cam_sensor_index || 4,
+          cam_sensor_index: state.espWaterData?.cam_sensor_index || 3,
           sensors: [0, 0, 0, 0],
         }),
       });
